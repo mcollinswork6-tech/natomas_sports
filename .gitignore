@@ -5,6 +5,11 @@ Thumbs.db
 # Tailwind standalone binary (downloaded via build-css.sh)
 tailwindcss
 
+# Private organization documents & registration packets (managed via Firebase Storage Vault)
+private_docs/
+Registration Packets/
+*.docx
+
 # Temporary or editor files
 *.log
 .vscode/

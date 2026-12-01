@@ -149,20 +149,33 @@
 
       <!-- Navigation Tabs: Registrations vs Master Evaluation Matrix -->
       <div class="flex items-center justify-between border-b border-slate-800 pb-4 flex-wrap gap-4">
-        <div class="flex items-center space-x-2">
+        <div class="flex items-center flex-wrap gap-2">
           <button type="button" id="tab-btn-registrations"
             class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#67DDF2] border border-[#67DDF2]/40 shadow-[0_0_12px_rgba(103,221,242,0.2)]">
             📋 Tryout Registrations
           </button>
           <button type="button" id="tab-btn-evaluations"
             class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
-            ⚾ Bad Hops 11U Evaluation Matrix (Excel)
+            ⚾ Evaluation Matrix
+          </button>
+          <button type="button" id="tab-btn-roster"
+            class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
+            🛡️ Active Roster &amp; Player Docs
+          </button>
+          <button type="button" id="tab-btn-vault"
+            class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
+            📁 Organization Document Vault
           </button>
         </div>
-        <div class="flex items-center space-x-3 text-xs">
-          <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold bg-[#B7F52A]/10 text-[#B7F52A] border border-[#B7F52A]/30">
-            Field 2 • Nov 21, 2026
-          </span>
+        <div class="flex items-center space-x-2 text-xs">
+          <a href="documents" target="_blank"
+            class="px-3 py-1.5 rounded-xl bg-[#151821] hover:bg-[#17243B] text-slate-300 hover:text-[#67DDF2] border border-slate-800 font-bold">
+            Public Docs &nearr;
+          </a>
+          <a href="portal" target="_blank"
+            class="px-3 py-1.5 rounded-xl bg-[#17243B] hover:bg-[#213354] text-[#B7F52A] border border-[#B7F52A]/30 font-bold">
+            Player Portal &nearr;
+          </a>
         </div>
       </div>
 
@@ -614,6 +627,182 @@
 
       </div> <!-- End #view-evaluations -->
 
+      <!-- ========================================== -->
+      <!-- VIEW 3: ACTIVE ROSTER, UNIFORMS & DOCS     -->
+      <!-- ========================================== -->
+      <div id="view-roster" class="hidden space-y-6">
+
+        <!-- Roster KPI Strip -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-[#111317] border border-slate-800 p-5 rounded-2xl space-y-1">
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Roster</div>
+            <div id="roster-stat-total" class="font-heading text-3xl font-black text-white">0</div>
+            <div class="text-[11px] text-[#67DDF2] font-semibold">Approved portal athletes</div>
+          </div>
+          <div class="bg-[#111317] border border-slate-800 p-5 rounded-2xl space-y-1">
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Packets Completed</div>
+            <div id="roster-stat-cleared" class="font-heading text-3xl font-black text-[#B7F52A]">0</div>
+            <div class="text-[11px] text-slate-400">All 5 required items submitted</div>
+          </div>
+          <div class="bg-[#111317] border border-slate-800 p-5 rounded-2xl space-y-1">
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Uploads Pending Review</div>
+            <div id="roster-stat-pending" class="font-heading text-3xl font-black text-amber-300">0</div>
+            <div class="text-[11px] text-amber-300/80">Birth certs / physicals to verify</div>
+          </div>
+          <div class="bg-[#111317] border border-slate-800 p-5 rounded-2xl space-y-1">
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">$200 Reg Fee Paid</div>
+            <div id="roster-stat-paid" class="font-heading text-3xl font-black text-emerald-400">0</div>
+            <div class="text-[11px] text-slate-400">Clover / Venmo recorded</div>
+          </div>
+        </div>
+
+        <!-- Roster Toolbar -->
+        <div class="bg-[#111317] border border-slate-800 p-5 rounded-2xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+          <div class="relative flex-grow max-w-md">
+            <input type="text" id="roster-search-input" placeholder="Search rostered player, parent, email, jersey #..."
+              class="w-full px-4 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-[#67DDF2]">
+          </div>
+
+          <div class="flex items-center flex-wrap gap-2">
+            <button type="button" id="open-payment-settings-btn"
+              class="px-4 py-2.5 rounded-xl bg-[#17243B] hover:bg-[#202f4a] border border-slate-700 text-slate-200 text-xs font-bold uppercase tracking-wider transition-colors">
+              💳 Clover &amp; Payment Settings
+            </button>
+            <button type="button" id="export-uniforms-csv-btn"
+              class="px-4 py-2.5 rounded-xl bg-[#17243B] hover:bg-[#202f4a] border border-[#F02AA8]/40 text-[#F02AA8] text-xs font-black uppercase tracking-wider transition-colors">
+              👕 Export Uniform Orders CSV
+            </button>
+            <button type="button" id="add-roster-player-btn"
+              class="px-4 py-2.5 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] text-xs font-black uppercase tracking-wider transition-colors">
+              + Add Player to Roster
+            </button>
+          </div>
+        </div>
+
+        <!-- Roster Table -->
+        <div class="bg-[#111317] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#17243B]/80 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider">
+                  <th class="p-4 pl-6">Jersey #</th>
+                  <th class="p-4">Player &amp; Team</th>
+                  <th class="p-4">Parent &amp; Portal Email</th>
+                  <th class="p-4">Packet &amp; Docs</th>
+                  <th class="p-4">Uniform Order</th>
+                  <th class="p-4">Reg Fee ($200)</th>
+                  <th class="p-4 pr-6 text-right">Manage</th>
+                </tr>
+              </thead>
+              <tbody id="roster-tbody" class="divide-y divide-slate-800/60">
+                <tr>
+                  <td colspan="7" class="p-8 text-center text-slate-500">Loading active roster...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div> <!-- End #view-roster -->
+
+      <!-- ========================================== -->
+      <!-- VIEW 4: ORGANIZATION DOCUMENT VAULT        -->
+      <!-- ========================================== -->
+      <div id="view-vault" class="hidden space-y-6">
+
+        <!-- Upload Document Card -->
+        <div class="bg-[#111317] border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+            <div>
+              <span class="text-[11px] font-black uppercase tracking-widest text-[#67DDF2]">3-Tier Document Manager</span>
+              <h2 class="font-heading text-xl font-black text-white uppercase tracking-wider">Upload Organization or Team Document</h2>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Choose <strong class="text-white">Public</strong> (shows on <code class="text-[#67DDF2]">documents.html</code>), <strong class="text-white">Rostered Families Only</strong> (shows inside <code class="text-[#B7F52A]">portal.html</code>), or <strong class="text-white">Staff &amp; Board Only</strong> (strictly private to coaches/board for insurance &amp; field permits).
+              </p>
+            </div>
+          </div>
+
+          <form id="vault-upload-form" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <div class="md:col-span-4">
+              <label for="vault-doc-title" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">Document Title *</label>
+              <input type="text" id="vault-doc-title" required placeholder="e.g. What Happens Next - Practice Schedule"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-[#67DDF2]">
+            </div>
+
+            <div class="md:col-span-3">
+              <label for="vault-doc-category" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">Category *</label>
+              <select id="vault-doc-category"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white text-xs focus:outline-none focus:ring-2 focus:ring-[#67DDF2]">
+                <option value="Team Handouts & CDC">Team Handouts &amp; CDC</option>
+                <option value="Forms & Safety">Forms &amp; Safety</option>
+                <option value="Organization & Nonprofit">Organization &amp; Nonprofit</option>
+                <option value="Schedules & Flyers">Schedules &amp; Flyers</option>
+                <option value="Insurance & Field Permits">Insurance &amp; Field Permits</option>
+                <option value="Board & Internal">Board &amp; Internal</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-3">
+              <label for="vault-doc-visibility" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">Visibility Tier *</label>
+              <select id="vault-doc-visibility"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#B7F52A]">
+                <option value="roster">🔒 Rostered Families Only (portal.html)</option>
+                <option value="staff">🛡️ Staff &amp; Board Only (Private Admin Vault)</option>
+                <option value="public">🌐 Public Website (documents.html)</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-2">
+              <label class="block w-full py-2.5 px-3 rounded-xl bg-[#17243B] hover:bg-[#213354] border border-[#67DDF2]/40 text-[#67DDF2] text-xs font-black uppercase tracking-wider text-center cursor-pointer truncate">
+                <span id="vault-file-label">Choose PDF/Img</span>
+                <input type="file" id="vault-doc-file" required accept=".pdf,image/*" class="hidden">
+              </label>
+            </div>
+
+            <div class="md:col-span-9">
+              <input type="text" id="vault-doc-desc" placeholder="Optional short description (e.g. Indoor facility dates, CDC concussion & heat-illness handouts, City of Sac COI...)"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-[#67DDF2]">
+            </div>
+
+            <div class="md:col-span-3">
+              <button type="submit" id="vault-upload-btn"
+                class="w-full py-2.5 px-4 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] text-xs font-black uppercase tracking-wider transition-colors">
+                Upload to Vault
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Vault Filter & List -->
+        <div class="bg-[#111317] border border-slate-800 rounded-3xl p-6 space-y-5">
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div class="flex items-center flex-wrap gap-2">
+              <button type="button" data-vault-filter="all"
+                class="vault-filter-btn px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-[#67DDF2] text-[#111317]">
+                All Vault Files
+              </button>
+              <button type="button" data-vault-filter="public"
+                class="vault-filter-btn px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#17243B] text-slate-300 border border-slate-700">
+                🌐 Public
+              </button>
+              <button type="button" data-vault-filter="roster"
+                class="vault-filter-btn px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#17243B] text-slate-300 border border-slate-700">
+                🔒 Roster Only
+              </button>
+              <button type="button" data-vault-filter="staff"
+                class="vault-filter-btn px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#17243B] text-slate-300 border border-slate-700">
+                🛡️ Staff &amp; Board Only
+              </button>
+            </div>
+            <span id="vault-count-label" class="text-xs text-slate-400 font-semibold"></span>
+          </div>
+
+          <div id="vault-docs-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="col-span-full p-6 text-center text-xs text-slate-500">Loading document vault...</div>
+          </div>
+        </div>
+
+      </div> <!-- End #view-vault -->
+
     </main>
 
     <!-- Admin Footer -->
@@ -730,10 +919,16 @@
             </select>
           </div>
 
-          <button type="button" id="modal-save-notes-btn"
-            class="px-4 py-2 rounded-xl bg-[#B7F52A] hover:bg-[#a6e81e] text-[#111317] font-black uppercase text-xs tracking-wider transition-colors">
-            Save Changes
-          </button>
+          <div class="flex items-center flex-wrap gap-2">
+            <button type="button" id="modal-promote-roster-btn"
+              class="px-4 py-2 rounded-xl bg-[#17243B] hover:bg-[#213354] border border-[#67DDF2]/50 text-[#67DDF2] font-black uppercase text-xs tracking-wider transition-colors">
+              🛡️ Promote to Roster
+            </button>
+            <button type="button" id="modal-save-notes-btn"
+              class="px-4 py-2 rounded-xl bg-[#B7F52A] hover:bg-[#a6e81e] text-[#111317] font-black uppercase text-xs tracking-wider transition-colors">
+              Save Changes
+            </button>
+          </div>
         </div>
       </div>
 
@@ -852,10 +1047,214 @@
     </div>
   </div>
 
+  <!-- ========================================== -->
+  <!-- 5. ADD PLAYER TO ACTIVE ROSTER MODAL       -->
+  <!-- ========================================== -->
+  <div id="roster-add-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#111317] border border-slate-800 rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl relative">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-widest text-[#B7F52A]">Active Roster</span>
+          <h3 class="font-heading text-xl font-black text-white uppercase">Add Player to Portal</h3>
+        </div>
+        <button type="button" id="roster-add-close" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form id="roster-add-form" class="space-y-3.5 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-300 uppercase mb-1">Player Full Name *</label>
+            <input type="text" id="add-p-name" required placeholder="First & Last Name"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-300 uppercase mb-1">Date of Birth *</label>
+            <input type="date" id="add-p-dob" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white">
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-300 uppercase mb-1">Team / Division</label>
+          <input type="text" id="add-p-team" value="Bad Hops 11U"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-300 uppercase mb-1">Parent / Guardian Name *</label>
+            <input type="text" id="add-p-parent" required placeholder="Parent Name"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-300 uppercase mb-1">Phone</label>
+            <input type="text" id="add-p-phone" placeholder="(916) 555-0123"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white">
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-[#67DDF2] uppercase mb-1">Parent Login Email (Unlocks portal.html) *</label>
+          <input type="email" id="add-p-email" required placeholder="parent@gmail.com"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white">
+        </div>
+        <div class="pt-2 flex justify-end">
+          <button type="submit"
+            class="px-5 py-2.5 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] font-black uppercase tracking-wider">
+            Add Player &amp; Enable Portal
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 6. ROSTER PLAYER DOCS & PROFILE INSPECTOR  -->
+  <!-- ========================================== -->
+  <div id="roster-inspector-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#111317] border border-slate-800 rounded-3xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl relative">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-widest text-[#F02AA8]">Active Roster Management</span>
+          <h3 id="inspector-player-name" class="font-heading text-2xl font-black text-white">Player Name</h3>
+          <p id="inspector-parent-info" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button type="button" id="roster-inspector-close" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
+      </div>
+
+      <!-- Coach Controls: Jersey #, Team, Registration Fee Status -->
+      <div class="p-4 rounded-2xl bg-[#151821] border border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-xs">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Assigned Jersey #</label>
+          <input type="text" id="inspector-jersey-input" placeholder="e.g. 24"
+            class="w-full px-3 py-2 rounded-xl bg-[#17243B] border border-slate-700 text-white font-bold">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Team / Division</label>
+          <input type="text" id="inspector-team-input"
+            class="w-full px-3 py-2 rounded-xl bg-[#17243B] border border-slate-700 text-white">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">$200 Reg Payment</label>
+          <select id="inspector-payment-select"
+            class="w-full px-3 py-2 rounded-xl bg-[#17243B] border border-slate-700 text-white font-bold">
+            <option value="unpaid">Unpaid ($200 Due)</option>
+            <option value="paid_clover">Paid — Clover ✓</option>
+            <option value="paid_venmo">Paid — Venmo ✓</option>
+            <option value="payment_plan">Approved Payment Plan</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="inspector-save-meta-btn"
+            class="w-full py-2 px-3 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] font-black uppercase">
+            Save Info
+          </button>
+        </div>
+        <div id="inspector-save-msg" class="sm:col-span-4 text-[11px] font-bold text-[#B7F52A]"></div>
+      </div>
+
+      <!-- Submitted Uniform Order Summary -->
+      <div class="space-y-2">
+        <h4 class="font-heading text-xs font-black uppercase tracking-wider text-[#67DDF2]">Submitted Uniform Order</h4>
+        <div id="inspector-uniform-box" class="p-4 rounded-2xl bg-[#151821] border border-slate-800"></div>
+      </div>
+
+      <!-- Required Packet & File Uploads Review -->
+      <div class="space-y-2.5">
+        <h4 class="font-heading text-xs font-black uppercase tracking-wider text-[#B7F52A]">Registration Packet &amp; Document Verification</h4>
+        <div id="inspector-checklist-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Player Personal Vault & Coach File Drop -->
+      <div class="space-y-3 pt-2 border-t border-slate-800">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h4 class="font-heading text-xs font-black uppercase tracking-wider text-white">Saved Player Folder (Extra Files)</h4>
+          <div class="flex items-center gap-2">
+            <input type="text" id="inspector-coach-upload-title" placeholder="File title..."
+              class="px-3 py-1.5 rounded-lg bg-[#17243B] border border-slate-700 text-white text-xs">
+            <label class="px-3 py-1.5 rounded-lg bg-[#67DDF2] text-[#111317] text-xs font-black uppercase cursor-pointer">
+              + Drop File
+              <input type="file" id="inspector-coach-upload-file" accept=".pdf,image/*" class="hidden">
+            </label>
+          </div>
+        </div>
+        <div id="inspector-custom-list" class="space-y-2"></div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-800 flex justify-between items-center">
+        <button type="button" id="inspector-delete-player-btn"
+          class="text-xs font-bold text-red-400 hover:text-red-300 underline">
+          Remove Player from Active Roster
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 7. CLOVER & PAYMENT SETTINGS MODAL         -->
+  <!-- ========================================== -->
+  <div id="payment-settings-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#111317] border border-slate-800 rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl relative">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-widest text-[#B7F52A]">Fiserv / Clover Integration</span>
+          <h3 class="font-heading text-xl font-black text-white uppercase">Clover &amp; Payment Settings</h3>
+        </div>
+        <button type="button" id="payment-settings-close" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form id="payment-settings-form" class="space-y-4 text-xs">
+        <div>
+          <label for="setting-clover-url" class="block font-bold text-slate-200 uppercase mb-1">Clover Hosted Checkout / Pay Link URL</label>
+          <input type="url" id="setting-clover-url" placeholder="https://www.clover.com/pay-widgets/..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white placeholder-slate-500">
+          <p class="text-[11px] text-slate-400 mt-1">
+            Paste your Clover Payment Link or Hosted Checkout URL here. Once saved, a green <strong>"Pay Securely with Clover"</strong> button appears automatically inside every family's Player Portal.
+          </p>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-[#151821] border border-slate-800 space-y-3">
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="setting-show-venmo" checked class="rounded text-[#67DDF2]">
+            <span class="font-bold text-white">Also show Venmo payment option in Player Portal</span>
+          </label>
+          <div>
+            <label for="setting-venmo-handle" class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Venmo Handle</label>
+            <input type="text" id="setting-venmo-handle" value="@Natomas_Sports"
+              class="w-full px-3 py-2 rounded-lg bg-[#17243B] border border-slate-700 text-white">
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-2">
+          <button type="submit"
+            class="px-5 py-2.5 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] font-black uppercase tracking-wider">
+            Save Payment Settings
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 8. ADMIN DOCUMENT PREVIEW MODAL            -->
+  <!-- ========================================== -->
+  <div id="admin-doc-preview-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#111317] border border-slate-700 rounded-3xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-[#151821]">
+        <h3 id="admin-preview-title" class="font-heading text-base font-black text-white truncate">Preview</h3>
+        <div class="flex items-center space-x-2">
+          <a id="admin-preview-download" href="#" target="_blank" rel="noopener noreferrer"
+            class="px-3.5 py-2 rounded-xl bg-[#B7F52A] text-[#111317] text-xs font-black uppercase tracking-wider">
+            Open / Download
+          </a>
+          <button type="button" id="admin-preview-close"
+            class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
+        </div>
+      </div>
+      <div id="admin-preview-body" class="flex-grow bg-[#0b0c0e] overflow-auto flex items-center justify-center"></div>
+    </div>
+  </div>
+
   <!-- Scripts -->
   <!-- SheetJS Library for Multi-Sheet Excel (.xlsx) Workbooks -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script type="module" src="assets/js/admin.js"></script>
+  <script type="module" src="assets/js/admin-roster-vault.js"></script>
 </body>
 
 </html>

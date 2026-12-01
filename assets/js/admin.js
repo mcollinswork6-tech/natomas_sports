@@ -1101,21 +1101,30 @@ Natomas Sport Association`
   let evaluationRoster = [];
 
   // Toggle between Registrations View and Evaluation Matrix View
+  const inactiveTabClass = 'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800';
   if (tabBtnRegistrations && tabBtnEvaluations && viewRegistrations && viewEvaluations) {
     tabBtnRegistrations.addEventListener('click', () => {
       viewRegistrations.classList.remove('hidden');
       viewEvaluations.classList.add('hidden');
+      document.getElementById('view-roster')?.classList.add('hidden');
+      document.getElementById('view-vault')?.classList.add('hidden');
 
       tabBtnRegistrations.className = 'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#67DDF2] border border-[#67DDF2]/40 shadow-[0_0_12px_rgba(103,221,242,0.2)]';
-      tabBtnEvaluations.className = 'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800';
+      tabBtnEvaluations.className = inactiveTabClass;
+      if (document.getElementById('tab-btn-roster')) document.getElementById('tab-btn-roster').className = inactiveTabClass;
+      if (document.getElementById('tab-btn-vault')) document.getElementById('tab-btn-vault').className = inactiveTabClass;
     });
 
     tabBtnEvaluations.addEventListener('click', () => {
       viewRegistrations.classList.add('hidden');
       viewEvaluations.classList.remove('hidden');
+      document.getElementById('view-roster')?.classList.add('hidden');
+      document.getElementById('view-vault')?.classList.add('hidden');
 
       tabBtnEvaluations.className = 'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#B7F52A] border border-[#B7F52A]/40 shadow-[0_0_12px_rgba(183,245,42,0.2)]';
-      tabBtnRegistrations.className = 'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800';
+      tabBtnRegistrations.className = inactiveTabClass;
+      if (document.getElementById('tab-btn-roster')) document.getElementById('tab-btn-roster').className = inactiveTabClass;
+      if (document.getElementById('tab-btn-vault')) document.getElementById('tab-btn-vault').className = inactiveTabClass;
 
       if (!evaluationRoster.length) {
         syncEvaluationRoster();

@@ -246,5 +246,90 @@ service cloud.firestore {
     match /tryout_evaluations/{evalId} {
       allow read, write: if isAdmin();
     }
+
+    // ===============================================================
+    // Document Portal & Players Portal Security Rules
+    // ===============================================================
+
+    function isRosterParent() {
+      return isAuthenticated() &&
+             'email' in request.auth.token &&
+             exists(/databases/$(database)/documents/roster_emails/$(request.auth.token.email.lower()));
+    }
+
+    function isPlayerParentResource() {
+      return isAuthenticated() &&
+             'email' in request.auth.token &&
+             'parentEmail' in resource.data &&
+             resource.data.parentEmail == request.auth.token.email.lower();
+    }
+
+    function isParentOfPlayer(playerId) {
+      return isAuthenticated() &&
+             'email' in request.auth.token &&
+             exists(/databases/$(database)/documents/players/$(playerId)) &&
+             get(/databases/$(database)/documents/players/$(playerId)).data.parentEmail == request.auth.token.email.lower();
+    }
+
+    // Lookup directory of approved roster parent emails (O(1) rule verification)
+    match /roster_emails/{emailId} {
+      allow read: if isAdmin() || (
+        isAuthenticated() &&
+        'email' in request.auth.token &&
+        request.auth.token.email.lower() == emailId.lower()
+      );
+      allow write: if isAdmin();
+    }
+
+    // Portal configuration (Clover payment link & payment display toggles)
+    match /portal_settings/{settingId} {
+      allow read: if isAdmin() || isRosterParent();
+      allow write: if isAdmin();
+    }
+
+    // Organization & Team Document Vault (Public | Roster Only | Staff Only)
+    match /org_documents/{docId} {
+      allow read: if resource.data.visibility == 'public' ||
+                     (resource.data.visibility == 'roster' && (isRosterParent() || isAdmin())) ||
+                     isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Active Roster Athletes & Player Profiles
+    match /players/{playerId} {
+      allow read: if isAdmin() || isPlayerParentResource();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isPlayerParentResource() &&
+        areImmutableFieldsUnchanged([
+          'parentEmail',
+          'team',
+          'division',
+          'assignedJerseyNumber',
+          'paymentStatus',
+          'paymentMethod',
+          'paymentNote',
+          'createdAt',
+          'tryoutRegId'
+        ])
+      );
+
+      // Player E-Signed Waivers, Uploaded Files Metadata & Custom Saved Docs
+      match /documents/{docId} {
+        allow read: if isAdmin() || isParentOfPlayer(playerId);
+        allow create: if isAdmin() || (
+          isParentOfPlayer(playerId) &&
+          request.resource.data.status in ['completed', 'pending_review', 'saved']
+        );
+        allow update: if isAdmin() || (
+          isParentOfPlayer(playerId) &&
+          request.resource.data.status in ['completed', 'pending_review', 'saved']
+        );
+        allow delete: if isAdmin() || (
+          isParentOfPlayer(playerId) &&
+          resource.data.category == 'custom'
+        );
+      }
+    }
   }
 }

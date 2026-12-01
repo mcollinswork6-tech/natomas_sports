@@ -1,0 +1,80 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        ('admin' in request.auth.token && request.auth.token.admin == true) ||
+        ('coach' in request.auth.token && request.auth.token.coach == true) ||
+        ('email' in request.auth.token && (
+          request.auth.token.email.lower() in [
+            'mcollinswork6@gmail.com',
+            'headcoach.badhops@gmail.com',
+            'admin@natomassportsassociation.org',
+            'coaches@natomassportsassociation.org',
+            'badhops@natomassportsassociation.org'
+          ]
+        )) ||
+        firestore.exists(/databases/(default)/documents/authorized_staff/$(request.auth.uid)) ||
+        ('email' in request.auth.token && firestore.exists(/databases/(default)/documents/authorized_staff/$(request.auth.token.email.lower())))
+      );
+    }
+
+    function isRosterParent() {
+      return isAuthenticated() &&
+             'email' in request.auth.token &&
+             firestore.exists(/databases/(default)/documents/roster_emails/$(request.auth.token.email.lower()));
+    }
+
+    function isParentOfPlayer(playerId) {
+      return isAuthenticated() &&
+             'email' in request.auth.token &&
+             firestore.exists(/databases/(default)/documents/players/$(playerId)) &&
+             firestore.get(/databases/(default)/documents/players/$(playerId)).data.parentEmail == request.auth.token.email.lower();
+    }
+
+    function isAllowedUpload() {
+      return request.resource == null || (
+        request.resource.size < 15 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('application/pdf') ||
+          request.resource.contentType.matches('image/.*')
+        )
+      );
+    }
+
+    // 1. Public Organization Documents (documents.html)
+    match /org_documents/public/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() && isAllowedUpload();
+    }
+
+    // 2. Rostered Family Documents (portal.html)
+    match /org_documents/roster/{allPaths=**} {
+      allow read: if isAdmin() || isRosterParent();
+      allow write: if isAdmin() && isAllowedUpload();
+    }
+
+    // 3. Internal Staff & Board Vault (admin.html - Insurance, Permits, etc.)
+    match /org_documents/staff/{allPaths=**} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() && isAllowedUpload();
+    }
+
+    // 4. Private Player Document Vault (Birth Certs, Physicals, Custom Files)
+    match /player_documents/{playerId}/{allPaths=**} {
+      allow read: if isAdmin() || isParentOfPlayer(playerId);
+      allow write: if (isAdmin() || isParentOfPlayer(playerId)) && isAllowedUpload();
+    }
+
+    // Default deny all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
