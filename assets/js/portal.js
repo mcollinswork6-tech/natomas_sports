@@ -17,6 +17,7 @@ import {
   serverTimestamp,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signOut,
   onAuthStateChanged,
@@ -37,8 +38,15 @@ import {
 
 // Views
 const authView = document.getElementById('portal-auth-view');
+const verifyView = document.getElementById('portal-verify-view');
 const unlistedView = document.getElementById('portal-unlisted-view');
 const dashboardView = document.getElementById('portal-dashboard-view');
+
+const verifyEmailDisplay = document.getElementById('verify-email-display');
+const verifyStatusMsg = document.getElementById('verify-status-msg');
+const verifyRefreshBtn = document.getElementById('verify-refresh-btn');
+const verifyResendBtn = document.getElementById('verify-resend-btn');
+const verifySignoutBtn = document.getElementById('verify-signout-btn');
 
 // Auth Controls
 const modeSigninBtn = document.getElementById('auth-mode-signin');
@@ -178,7 +186,14 @@ authForm?.addEventListener('submit', async (e) => {
     if (authMode === 'signin') {
       await signInWithEmailAndPassword(auth, email, password);
     } else {
-      await createUserWithEmailAndPassword(auth, email, password);
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      if (cred?.user && !cred.user.emailVerified) {
+        try {
+          await sendEmailVerification(cred.user);
+        } catch (vErr) {
+          console.warn('Could not auto-send verification email:', vErr);
+        }
+      }
     }
   } catch (err) {
     const code = err.code || '';
@@ -223,10 +238,50 @@ googleBtn?.addEventListener('click', async () => {
   }
 });
 
-[signoutBtn, unlistedSignoutBtn].forEach((btn) => {
+[signoutBtn, unlistedSignoutBtn, verifySignoutBtn].forEach((btn) => {
   btn?.addEventListener('click', async () => {
     await signOut(auth);
   });
+});
+
+function showVerifyMsg(text, isError = false) {
+  if (!verifyStatusMsg) return;
+  verifyStatusMsg.textContent = text;
+  verifyStatusMsg.className = isError
+    ? 'p-3 rounded-xl bg-amber-950/70 border border-amber-500/40 text-amber-200 text-xs font-semibold'
+    : 'p-3 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 text-xs font-semibold';
+  verifyStatusMsg.classList.remove('hidden');
+}
+
+verifyResendBtn?.addEventListener('click', async () => {
+  if (!currentUser) return;
+  try {
+    await sendEmailVerification(currentUser);
+    showVerifyMsg(`Sent a fresh verification link to ${currentUser.email}!`, false);
+  } catch (err) {
+    showVerifyMsg('Please wait a moment before requesting another email.', true);
+  }
+});
+
+verifyRefreshBtn?.addEventListener('click', async () => {
+  if (!currentUser) return;
+  verifyRefreshBtn.disabled = true;
+  verifyRefreshBtn.textContent = 'Checking Verification...';
+  try {
+    await currentUser.reload();
+    if (!auth.currentUser?.emailVerified) {
+      showVerifyMsg('Not verified yet — please click the verification link in your email inbox first, then try again.', true);
+      return;
+    }
+    // Force refresh JWT token so Firestore & Storage rules immediately see email_verified == true
+    await auth.currentUser.getIdToken(true);
+    await bootstrapAuthenticatedUser(auth.currentUser);
+  } catch (err) {
+    showVerifyMsg('Could not check status. Please try signing in again.', true);
+  } finally {
+    verifyRefreshBtn.disabled = false;
+    verifyRefreshBtn.textContent = 'I Verified My Email — Open Portal →';
+  }
 });
 
 function formatBytes(bytes) {
@@ -250,10 +305,29 @@ onAuthStateChanged(auth, async (user) => {
   currentUser = user;
   if (!user) {
     authView.classList.remove('hidden');
+    verifyView?.classList.add('hidden');
     unlistedView.classList.add('hidden');
     dashboardView.classList.add('hidden');
     return;
   }
+  await bootstrapAuthenticatedUser(user);
+});
+
+async function bootstrapAuthenticatedUser(user) {
+  currentUser = user;
+
+  // Enforce verified email before loading any player data
+  if (!user.emailVerified) {
+    authView.classList.add('hidden');
+    unlistedView.classList.add('hidden');
+    dashboardView.classList.add('hidden');
+    if (verifyEmailDisplay) verifyEmailDisplay.textContent = user.email || '';
+    verifyStatusMsg?.classList.add('hidden');
+    verifyView?.classList.remove('hidden');
+    return;
+  }
+
+  verifyView?.classList.add('hidden');
 
   const normalizedEmail = (user.email || '').toLowerCase().trim();
   userEmailHeader.textContent = user.email || '';

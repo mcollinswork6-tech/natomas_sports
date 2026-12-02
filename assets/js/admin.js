@@ -3,6 +3,7 @@ import {
   auth,
   db,
   signInWithEmailAndPassword,
+  sendEmailVerification,
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
@@ -225,6 +226,26 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------
   onAuthStateChanged(auth, async (user) => {
     if (user) {
+      // If signing in via Email/Password with an unverified inbox, send verification link
+      if (!user.emailVerified) {
+        try {
+          await sendEmailVerification(user);
+        } catch (_) {}
+        await signOut(auth);
+        dashboardView.classList.add('hidden');
+        authView.classList.remove('hidden');
+        if (loginError) {
+          loginError.innerHTML = `
+            <div class="space-y-1">
+              <p class="font-bold text-amber-300">📧 Verify Your Staff Email</p>
+              <p>We sent a verification link to <strong class="text-white">${escapeHtml(user.email || '')}</strong>. Click the link in your inbox (or use <strong>Sign in with Google</strong>) to enter the portal.</p>
+            </div>
+          `;
+          loginError.classList.remove('hidden');
+        }
+        return;
+      }
+
       // Verify coach / staff authorization
       const authorized = await isAuthorizedStaff(user);
 

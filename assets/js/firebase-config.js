@@ -22,6 +22,7 @@ import {
   getAuth, 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signOut, 
   onAuthStateChanged,
@@ -53,14 +54,7 @@ export const AUTHORIZED_COACH_EMAILS = [
 export async function isAuthorizedStaff(user) {
   if (!user || !user.email) return false;
 
-  const normalizedEmail = user.email.toLowerCase().trim();
-
-  // 1. Direct Whitelist Match
-  if (AUTHORIZED_COACH_EMAILS.some(e => e.toLowerCase().trim() === normalizedEmail)) {
-    return true;
-  }
-
-  // 2. Custom Claims Match
+  // 1. Custom Claims Match (server-minted claims)
   try {
     const idTokenResult = await user.getIdTokenResult();
     if (idTokenResult.claims && (idTokenResult.claims.admin === true || idTokenResult.claims.coach === true)) {
@@ -68,6 +62,16 @@ export async function isAuthorizedStaff(user) {
     }
   } catch (err) {
     console.warn('Could not check token claims:', err);
+  }
+
+  // Require verified email ownership for email-based staff matches
+  if (!user.emailVerified) return false;
+
+  const normalizedEmail = user.email.toLowerCase().trim();
+
+  // 2. Direct Whitelist Match
+  if (AUTHORIZED_COACH_EMAILS.some(e => e.toLowerCase().trim() === normalizedEmail)) {
+    return true;
   }
 
   // 3. Firestore 'authorized_staff' collection check
@@ -122,6 +126,7 @@ export {
   serverTimestamp,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signOut,
   onAuthStateChanged,

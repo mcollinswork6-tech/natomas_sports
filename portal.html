@@ -114,6 +114,52 @@
   </div>
 
   <!-- ========================================== -->
+  <!-- 1B. EMAIL VERIFICATION REQUIRED VIEW       -->
+  <!-- ========================================== -->
+  <div id="portal-verify-view" class="hidden flex-grow flex items-center justify-center p-4 py-12">
+    <div
+      class="w-full max-w-lg bg-[#111317] border border-[#67DDF2]/40 rounded-3xl p-8 sm:p-10 shadow-2xl text-center space-y-5">
+      <div
+        class="w-14 h-14 rounded-2xl bg-[#17243B] border border-[#B7F52A]/40 flex items-center justify-center mx-auto text-[#B7F52A]">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+        </svg>
+      </div>
+      <div class="space-y-2">
+        <span class="text-[11px] font-black uppercase tracking-widest text-[#B7F52A]">Athlete Privacy Protection</span>
+        <h2 class="font-heading text-xl font-black text-white uppercase tracking-wider">Verify Your Email Inbox</h2>
+        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          To protect youth documents, please click the verification link sent to <span id="verify-email-display"
+            class="text-[#67DDF2] font-bold"></span>.
+        </p>
+        <p class="text-xs text-slate-500">
+          Check your inbox (and spam/junk folder), click the verification link, then press the button below.
+        </p>
+      </div>
+
+      <div id="verify-status-msg" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+
+      <div class="space-y-2.5 pt-1">
+        <button type="button" id="verify-refresh-btn"
+          class="w-full py-3.5 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] text-xs font-black uppercase tracking-wider transition-colors">
+          I Verified My Email — Open Portal &rarr;
+        </button>
+        <div class="flex items-center justify-center gap-3 pt-1">
+          <button type="button" id="verify-resend-btn"
+            class="px-4 py-2.5 rounded-xl bg-[#17243B] hover:bg-[#213354] text-[#67DDF2] border border-[#67DDF2]/30 text-xs font-bold uppercase tracking-wider">
+            Resend Verification Email
+          </button>
+          <button type="button" id="verify-signout-btn"
+            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold uppercase tracking-wider">
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
   <!-- 2. UNLISTED ACCOUNT VIEW                   -->
   <!-- ========================================== -->
   <div id="portal-unlisted-view" class="hidden flex-grow flex items-center justify-center p-4 py-12">
