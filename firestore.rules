@@ -262,19 +262,30 @@ service cloud.firestore {
     // Document Portal & Players Portal Security Rules
     // ===============================================================
 
+    function isCoachApprovedParent() {
+      return isAuthenticated() &&
+             'email' in request.auth.token &&
+             exists(/databases/$(database)/documents/roster_emails/$(request.auth.token.email.lower())) &&
+             get(/databases/$(database)/documents/roster_emails/$(request.auth.token.email.lower())).data.get('coachApproved', false) == true;
+    }
+
+    function hasVerifiedOrApprovedParentEmail() {
+      return hasVerifiedEmail() || isCoachApprovedParent();
+    }
+
     function isRosterParent() {
-      return hasVerifiedEmail() &&
+      return hasVerifiedOrApprovedParentEmail() &&
              exists(/databases/$(database)/documents/roster_emails/$(request.auth.token.email.lower()));
     }
 
     function isPlayerParentResource() {
-      return hasVerifiedEmail() &&
+      return hasVerifiedOrApprovedParentEmail() &&
              'parentEmail' in resource.data &&
              resource.data.parentEmail == request.auth.token.email.lower();
     }
 
     function isParentOfPlayer(playerId) {
-      return hasVerifiedEmail() &&
+      return hasVerifiedOrApprovedParentEmail() &&
              exists(/databases/$(database)/documents/players/$(playerId)) &&
              get(/databases/$(database)/documents/players/$(playerId)).data.parentEmail == request.auth.token.email.lower();
     }
@@ -282,7 +293,8 @@ service cloud.firestore {
     // Lookup directory of approved roster parent emails (O(1) rule verification)
     match /roster_emails/{emailId} {
       allow read: if isAdmin() || (
-        hasVerifiedEmail() &&
+        isAuthenticated() &&
+        'email' in request.auth.token &&
         request.auth.token.email.lower() == emailId.lower()
       );
       allow write: if isAdmin();

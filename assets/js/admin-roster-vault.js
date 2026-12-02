@@ -109,7 +109,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // State
   let currentAdminUser = null;
   let rosterPlayers = [];
+  let rosterEmailsMap = {};
   let unsubRoster = null;
+  let unsubRosterEmails = null;
   let unsubVault = null;
   let vaultDocs = [];
   let activeVaultFilter = 'all';
@@ -150,6 +152,10 @@ document.addEventListener('DOMContentLoaded', () => {
       unsubRoster();
       unsubRoster = null;
     }
+    if (unsubRosterEmails) {
+      unsubRosterEmails();
+      unsubRosterEmails = null;
+    }
     if (unsubVault) {
       unsubVault();
       unsubVault = null;
@@ -162,6 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     currentAdminUser = user;
     startRosterSubscription();
+    startRosterEmailsSubscription();
     startVaultSubscription();
   });
 
@@ -396,6 +403,22 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==========================================
   // 2. ACTIVE ROSTER SUBSCRIPTION & TABLE
   // ==========================================
+  function startRosterEmailsSubscription() {
+    unsubRosterEmails = onSnapshot(
+      collection(db, 'roster_emails'),
+      (snap) => {
+        rosterEmailsMap = {};
+        snap.docs.forEach((d) => {
+          rosterEmailsMap[d.id.toLowerCase()] = d.data();
+        });
+        renderRosterMetricsAndTable();
+      },
+      (err) => {
+        console.warn('Roster emails snapshot error:', err);
+      }
+    );
+  }
+
   function startRosterSubscription() {
     unsubRoster = onSnapshot(
       collection(db, 'players'),
@@ -493,6 +516,17 @@ document.addEventListener('DOMContentLoaded', () => {
             <td class="p-4">
               <div class="font-semibold text-slate-200">${escapeHtml(p.parentName || '—')}</div>
               <div class="text-[11px] text-[#67DDF2]">${escapeHtml(p.parentEmail || '')}</div>
+              ${
+                p.parentEmail
+                  ? rosterEmailsMap[(p.parentEmail || '').toLowerCase()]?.coachApproved
+                    ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Login Approved</span>`
+                    : `<button type="button" data-approve-parent-login="${escapeHtml((p.parentEmail || '').toLowerCase())}"
+                        class="mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#17243B] hover:bg-[#213354] text-[#B7F52A] border border-[#B7F52A]/40 transition-colors"
+                        title="Bypass email inbox link if parent has not received Yahoo/ISP verification email">
+                        ✓ Approve Parent Login
+                      </button>`
+                  : ''
+              }
             </td>
             <td class="p-4">${docBadge}</td>
             <td class="p-4">${uniCell}</td>
@@ -621,6 +655,32 @@ document.addEventListener('DOMContentLoaded', () => {
   // 3. ROSTER PLAYER INSPECTOR & DOC VERIFICATION
   // ==========================================
   rosterTbody?.addEventListener('click', async (e) => {
+    const approveBtn = e.target.closest('[data-approve-parent-login]');
+    if (approveBtn) {
+      const targetEmail = (approveBtn.getAttribute('data-approve-parent-login') || '').toLowerCase().trim();
+      if (!targetEmail) return;
+      approveBtn.disabled = true;
+      approveBtn.textContent = 'Approving...';
+      try {
+        await setDoc(
+          doc(db, 'roster_emails', targetEmail),
+          {
+            email: targetEmail,
+            active: true,
+            coachApproved: true,
+            approvedBy: currentAdminUser?.email || '',
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        approveBtn.disabled = false;
+        approveBtn.textContent = '✓ Approve Parent Login';
+        alert('Could not approve login: ' + err.message);
+      }
+      return;
+    }
+
     const btn = e.target.closest('[data-inspect-player]');
     if (!btn) return;
     await openPlayerInspector(btn.getAttribute('data-inspect-player'));

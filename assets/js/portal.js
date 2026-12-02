@@ -203,6 +203,8 @@ authForm?.addEventListener('submit', async (e) => {
       showAuthMsg('An account already exists for this email. Switch to "Sign In" or click "Forgot password?".');
     } else if (code === 'auth/weak-password') {
       showAuthMsg('Password must be at least 6 characters long.');
+    } else if (code === 'auth/operation-not-allowed') {
+      showAuthMsg('Email/Password sign-up is currently disabled in Firebase Console (Authentication > Sign-in method > Email/Password).');
     } else {
       showAuthMsg(err.message || 'Authentication failed. Please try again.');
     }
@@ -263,18 +265,32 @@ verifyResendBtn?.addEventListener('click', async () => {
   }
 });
 
+async function isCoachApprovedParentLogin(emailLower) {
+  if (!emailLower) return false;
+  try {
+    const snap = await getDoc(doc(db, 'roster_emails', emailLower));
+    return snap.exists() && snap.data()?.coachApproved === true;
+  } catch (_) {
+    return false;
+  }
+}
+
 verifyRefreshBtn?.addEventListener('click', async () => {
   if (!currentUser) return;
   verifyRefreshBtn.disabled = true;
   verifyRefreshBtn.textContent = 'Checking Verification...';
   try {
     await currentUser.reload();
-    if (!auth.currentUser?.emailVerified) {
-      showVerifyMsg('Not verified yet — please click the verification link in your email inbox first, then try again.', true);
+    const emailLower = (auth.currentUser?.email || '').toLowerCase().trim();
+    const coachApproved = await isCoachApprovedParentLogin(emailLower);
+
+    if (!auth.currentUser?.emailVerified && !coachApproved) {
+      showVerifyMsg('Not verified yet — click the link in your email (check Spam/Bulk), or ask your coach to tap "Approve Parent Login" in Admin.', true);
       return;
     }
-    // Force refresh JWT token so Firestore & Storage rules immediately see email_verified == true
-    await auth.currentUser.getIdToken(true);
+    if (auth.currentUser?.emailVerified) {
+      await auth.currentUser.getIdToken(true);
+    }
     await bootstrapAuthenticatedUser(auth.currentUser);
   } catch (err) {
     showVerifyMsg('Could not check status. Please try signing in again.', true);
@@ -315,21 +331,24 @@ onAuthStateChanged(auth, async (user) => {
 
 async function bootstrapAuthenticatedUser(user) {
   currentUser = user;
+  const normalizedEmail = (user.email || '').toLowerCase().trim();
 
-  // Enforce verified email before loading any player data
+  // Enforce verified email OR coach-approved parent override before loading any player data
   if (!user.emailVerified) {
-    authView.classList.add('hidden');
-    unlistedView.classList.add('hidden');
-    dashboardView.classList.add('hidden');
-    if (verifyEmailDisplay) verifyEmailDisplay.textContent = user.email || '';
-    verifyStatusMsg?.classList.add('hidden');
-    verifyView?.classList.remove('hidden');
-    return;
+    const coachApproved = await isCoachApprovedParentLogin(normalizedEmail);
+    if (!coachApproved) {
+      authView.classList.add('hidden');
+      unlistedView.classList.add('hidden');
+      dashboardView.classList.add('hidden');
+      if (verifyEmailDisplay) verifyEmailDisplay.textContent = user.email || '';
+      verifyStatusMsg?.classList.add('hidden');
+      verifyView?.classList.remove('hidden');
+      return;
+    }
   }
 
   verifyView?.classList.add('hidden');
 
-  const normalizedEmail = (user.email || '').toLowerCase().trim();
   userEmailHeader.textContent = user.email || '';
   isStaffUser = await isAuthorizedStaff(user);
 
