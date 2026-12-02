@@ -517,52 +517,51 @@ document.addEventListener('DOMContentLoaded', () => {
       const usssaEligibility = checkUsssa11uEligibility(reg.dob);
       const isOverAgeRow = usssaEligibility.status === 'too-old';
 
+      const shortDivision = is11u ? 'Bad Hops 11U' : (reg.division || '11U');
+
       return `
-        <tr class="hover:bg-[#141820]/60 transition-colors ${isOverAgeRow ? 'bg-red-950/20' : ''}">
+        <tr class="group hover:bg-[#141820]/60 transition-colors ${isOverAgeRow ? 'bg-red-950/20' : ''}">
           <!-- Player Name -->
-          <td class="p-4 pl-6 font-bold text-white">
-            <button type="button" class="text-left hover:text-[#67DDF2] transition-colors view-player-btn flex items-center space-x-2" data-id="${reg.id}">
+          <td class="px-3 py-3.5 pl-5 font-bold text-white whitespace-nowrap">
+            <button type="button" class="text-left hover:text-[#67DDF2] transition-colors view-player-btn flex items-center space-x-1.5" data-id="${reg.id}">
               <span>${escapeHtml(reg.playerName || 'Unknown Player')}</span>
-              <svg class="w-3.5 h-3.5 text-[#67DDF2] inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-3.5 h-3.5 text-[#67DDF2] inline flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
               </svg>
             </button>
           </td>
 
           <!-- Division -->
-          <td class="p-4">
-            <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${is11u ? 'bg-[#F02AA8]/20 text-[#F02AA8] border border-[#F02AA8]/40' : 'bg-slate-800 text-slate-300'}">
-              ${escapeHtml(reg.division || '11U')}
+          <td class="px-3 py-3.5 whitespace-nowrap">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider whitespace-nowrap ${is11u ? 'bg-[#F02AA8]/20 text-[#F02AA8] border border-[#F02AA8]/40' : 'bg-slate-800 text-slate-300'}">
+              ${escapeHtml(shortDivision)}
             </span>
           </td>
 
           <!-- DOB & USSSA 11U Eligibility Flag -->
-          <td class="p-4">
+          <td class="px-3 py-3.5 whitespace-nowrap">
             <div class="text-slate-300 font-medium">${escapeHtml(reg.dob || '--')}</div>
             <div class="mt-1">${usssaEligibility.badgeHtml}</div>
           </td>
 
           <!-- Positions & Bats/Throws -->
-          <td class="p-4 text-slate-300">
-            <div class="font-semibold text-white">${escapeHtml(reg.positions || 'N/A')}</div>
-            <div class="text-[10px] text-slate-500 font-mono">${escapeHtml(reg.batsThrows || 'R/R')}</div>
+          <td class="px-3 py-3.5 text-slate-300 max-w-[140px]">
+            <div class="font-semibold text-white break-words leading-snug">${escapeHtml(reg.positions || 'N/A')}</div>
+            <div class="text-[10px] text-slate-500 font-mono mt-0.5">${escapeHtml(reg.batsThrows || 'R/R')}</div>
           </td>
 
           <!-- Parent Contact -->
-          <td class="p-4">
-            <div class="font-bold text-white text-xs">${escapeHtml(reg.parentName || '--')}</div>
-            <div class="flex items-center space-x-2 mt-0.5">
-              <a href="tel:${escapeHtml(reg.phone || '')}" class="text-[11px] text-[#B7F52A] hover:underline">${escapeHtml(reg.phone || '--')}</a>
-              <span class="text-slate-600">•</span>
-              <button type="button" class="quick-gmail-btn text-[11px] text-[#67DDF2] hover:text-[#B7F52A] hover:underline transition-colors font-mono inline-flex items-center space-x-1" data-id="${reg.id}" title="Compose in Gmail">
-                <span>${escapeHtml(reg.email || '--')}</span>
-              </button>
-            </div>
+          <td class="px-3 py-3.5 max-w-[190px]">
+            <div class="font-bold text-white text-xs truncate">${escapeHtml(reg.parentName || '--')}</div>
+            <a href="tel:${escapeHtml(reg.phone || '')}" class="block text-[11px] text-[#B7F52A] hover:underline mt-0.5">${escapeHtml(reg.phone || '--')}</a>
+            <button type="button" class="quick-gmail-btn text-[11px] text-[#67DDF2] hover:text-[#B7F52A] hover:underline transition-colors font-mono block truncate max-w-[180px]" data-id="${reg.id}" title="${escapeHtml(reg.email || '')}">
+              ${escapeHtml(reg.email || '--')}
+            </button>
           </td>
 
           <!-- Status Dropdown -->
-          <td class="p-4">
-            <select class="status-quick-select px-2.5 py-1 rounded-lg bg-[#17243B] border border-slate-700 text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-[#67DDF2]" data-id="${reg.id}">
+          <td class="px-3 py-3.5 whitespace-nowrap">
+            <select class="status-quick-select px-2 py-1 rounded-lg bg-[#17243B] border border-slate-700 text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-[#67DDF2]" data-id="${reg.id}">
               <option value="new" ${(reg.status || 'new') === 'new' ? 'selected' : ''}>New</option>
               <option value="contacted" ${reg.status === 'contacted' ? 'selected' : ''}>Contacted</option>
               <option value="confirmed" ${reg.status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
@@ -571,22 +570,22 @@ document.addEventListener('DOMContentLoaded', () => {
           </td>
 
           <!-- Submitted Date -->
-          <td class="p-4 text-slate-400 text-[11px]">
+          <td class="px-3 py-3.5 text-slate-400 text-[11px] whitespace-nowrap">
             ${formattedDate}
           </td>
 
-          <!-- Actions -->
-          <td class="p-4 pr-6 text-right space-x-1.5 whitespace-nowrap">
-            <button type="button" class="email-player-btn px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-[#B7F52A]/10 to-[#67DDF2]/10 hover:from-[#B7F52A]/20 hover:to-[#67DDF2]/20 border border-[#67DDF2]/40 text-[#67DDF2] font-bold text-xs inline-flex items-center space-x-1.5 transition-all" data-id="${reg.id}" title="Compose in Gmail">
+          <!-- Actions (Pinned right so never clipped) -->
+          <td class="px-3 py-3.5 pr-5 text-right space-x-1 whitespace-nowrap sticky right-0 bg-[#111317] group-hover:bg-[#141820] border-l border-slate-800/80 z-10">
+            <button type="button" class="promote-row-btn px-2.5 py-1.5 rounded-lg bg-[#B7F52A]/15 hover:bg-[#B7F52A]/30 border border-[#B7F52A]/40 text-[#B7F52A] font-black text-xs transition-colors" data-promote-id="${reg.id}" title="Add to Active Roster">
+              + Roster
+            </button>
+            <button type="button" class="email-player-btn px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-[#B7F52A]/10 to-[#67DDF2]/10 hover:from-[#B7F52A]/20 hover:to-[#67DDF2]/20 border border-[#67DDF2]/40 text-[#67DDF2] font-bold text-xs inline-flex items-center space-x-1 transition-all" data-id="${reg.id}" title="Compose in Gmail">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z"/>
               </svg>
               <span>Gmail</span>
             </button>
-            <button type="button" class="promote-row-btn px-2.5 py-1.5 rounded-lg bg-[#B7F52A]/15 hover:bg-[#B7F52A]/30 border border-[#B7F52A]/40 text-[#B7F52A] font-black text-xs transition-colors" data-promote-id="${reg.id}" title="Add to Active Roster">
-              + Roster
-            </button>
-            <button type="button" class="view-player-btn px-3 py-1.5 rounded-lg bg-[#17243B] hover:bg-[#202f4a] border border-[#67DDF2]/30 text-white font-bold text-xs transition-colors" data-id="${reg.id}">
+            <button type="button" class="view-player-btn px-2.5 py-1.5 rounded-lg bg-[#17243B] hover:bg-[#202f4a] border border-[#67DDF2]/30 text-white font-bold text-xs transition-colors" data-id="${reg.id}">
               Details
             </button>
             <button type="button" class="delete-reg-btn p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-950/40 transition-colors" title="Delete Registration" data-id="${reg.id}">

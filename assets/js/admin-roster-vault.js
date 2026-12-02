@@ -482,7 +482,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         return `
-          <tr class="hover:bg-[#151821] transition-colors">
+          <tr class="group hover:bg-[#151821] transition-colors">
             <td class="p-4 pl-6 font-heading font-black text-sm text-[#67DDF2]">
               ${p.assignedJerseyNumber ? `#${escapeHtml(p.assignedJerseyNumber)}` : '<span class="text-slate-600">TBD</span>'}
             </td>
@@ -497,7 +497,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <td class="p-4">${docBadge}</td>
             <td class="p-4">${uniCell}</td>
             <td class="p-4">${payBadge}</td>
-            <td class="p-4 pr-6 text-right">
+            <td class="p-4 pr-6 text-right whitespace-nowrap sticky right-0 bg-[#111317] group-hover:bg-[#151821] border-l border-slate-800/80 z-10">
               <button type="button" data-inspect-player="${escapeHtml(p.id)}"
                 class="px-3.5 py-2 rounded-xl bg-[#17243B] hover:bg-[#213354] border border-[#67DDF2]/40 text-[#67DDF2] font-black uppercase text-[11px] tracking-wider">
                 Docs &amp; Manage
