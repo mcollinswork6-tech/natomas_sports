@@ -52,9 +52,9 @@
             class="h-16 w-auto mx-auto rounded-xl border border-[#67DDF2]/40 shadow-[0_0_15px_rgba(103,221,242,0.3)] group-hover:scale-105 transition-transform">
         </a>
         <div class="space-y-1">
-          <span class="text-xs font-black tracking-widest text-[#67DDF2] uppercase">Coaching & Staff Portal</span>
-          <h1 class="font-heading text-2xl font-black text-white uppercase tracking-wider">Tryout Reviews</h1>
-          <p class="text-xs text-slate-400">Sign in to review player evaluation registrations</p>
+          <span class="text-xs font-black tracking-widest text-[#67DDF2] uppercase">Natomas Sport Association</span>
+          <h1 class="font-heading text-2xl font-black text-white uppercase tracking-wider">Coach &amp; Admin Portal</h1>
+          <p class="text-xs text-slate-400">Sign in to manage active rosters, player documents, vaults &amp; tryouts</p>
         </div>
       </div>
 
@@ -125,7 +125,7 @@
             </div>
           </a>
           <span class="hidden md:inline-block text-xs font-black uppercase tracking-wider px-2.5 py-1 bg-[#17243B] text-[#B7F52A] rounded-full border border-[#B7F52A]/30">
-            Tryout Portal
+            Coach &amp; Admin Portal
           </span>
         </div>
 
@@ -147,24 +147,24 @@
     <!-- Dashboard Content Area -->
     <main class="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-6 flex-grow">
 
-      <!-- Navigation Tabs: Registrations vs Master Evaluation Matrix -->
+      <!-- Navigation Tabs: Active Roster (Default), Vault, Tryouts, Evaluations -->
       <div class="flex items-center justify-between border-b border-slate-800 pb-4 flex-wrap gap-4">
         <div class="flex items-center flex-wrap gap-2">
-          <button type="button" id="tab-btn-registrations"
-            class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#67DDF2] border border-[#67DDF2]/40 shadow-[0_0_12px_rgba(103,221,242,0.2)]">
-            📋 Tryout Registrations
-          </button>
-          <button type="button" id="tab-btn-evaluations"
-            class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
-            ⚾ Evaluation Matrix
-          </button>
           <button type="button" id="tab-btn-roster"
-            class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
+            class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#F02AA8] border border-[#F02AA8]/40 shadow-[0_0_12px_rgba(240,42,168,0.2)]">
             🛡️ Active Roster &amp; Player Docs
           </button>
           <button type="button" id="tab-btn-vault"
             class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
             📁 Organization Document Vault
+          </button>
+          <button type="button" id="tab-btn-registrations"
+            class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
+            📋 Tryout Registrations
+          </button>
+          <button type="button" id="tab-btn-evaluations"
+            class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
+            ⚾ Evaluation Matrix
           </button>
         </div>
         <div class="flex items-center space-x-2 text-xs">
@@ -179,8 +179,8 @@
         </div>
       </div>
 
-      <!-- VIEW 1: REGISTRATIONS -->
-      <div id="view-registrations" class="space-y-6">
+      <!-- VIEW 1: REGISTRATIONS (Hidden until selected) -->
+      <div id="view-registrations" class="hidden space-y-6">
 
         <!-- Metrics KPI Strip -->
         <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
@@ -630,7 +630,7 @@
       <!-- ========================================== -->
       <!-- VIEW 3: ACTIVE ROSTER, UNIFORMS & DOCS     -->
       <!-- ========================================== -->
-      <div id="view-roster" class="hidden space-y-6">
+      <div id="view-roster" class="space-y-6">
 
         <!-- Roster KPI Strip -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">

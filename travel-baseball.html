@@ -38,9 +38,9 @@
 <body
   class="bg-[#111317] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-[#F02AA8] selection:text-white relative">
 
-  <!-- TOP ALERT BANNER -->
-  <div
-    class="bg-[#17243B] border-b border-[#67DDF2]/30 text-white font-bold text-xs md:text-sm py-2 px-4 text-center tracking-wide">
+  <!-- TOP ALERT BANNER (Hidden while tryouts/registration closed) -->
+  <div style="display: none !important;" aria-hidden="true"
+    class="hidden bg-[#17243B] border-b border-[#67DDF2]/30 text-white font-bold text-xs md:text-sm py-2 px-4 text-center tracking-wide">
     <div class="max-w-7xl mx-auto flex items-center justify-center flex-wrap gap-2">
       <span
         class="inline-block px-2.5 py-0.5 bg-[#F02AA8] text-white rounded-full text-xs font-black uppercase tracking-wider">11U
@@ -94,7 +94,7 @@
             Player Portal
           </a>
           <a href="tryouts" class="btn-brand-pink px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider font-black">
-            Join 11U Team
+            Request 11U Tryout
           </a>
         </div>
 
@@ -132,7 +132,7 @@
         </a>
         <a href="tryouts"
           class="block text-center btn-brand-pink py-3 rounded-xl text-xs uppercase tracking-wider font-black">
-          Register for 11U Tryouts
+          Request 11U Tryout
         </a>
       </div>
     </div>

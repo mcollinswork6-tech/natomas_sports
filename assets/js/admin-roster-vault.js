@@ -701,21 +701,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       let controls = '';
-      if (slot.type === 'esign' && docEntry) {
-        const extra =
-          slot.key === 'code_of_conduct'
-            ? `<span class="text-[11px] text-slate-400">Photo Perm: <strong class="text-white">${docEntry.fields?.photoPermission === 'decline' ? 'DECLINED' : 'YES'}</strong></span>`
-            : '';
-        controls = `
-          <div class="flex items-center gap-2 flex-wrap">
-            ${extra}
-            <button type="button" data-admin-print-esign="${slot.key}"
-              class="px-3 py-1.5 rounded-lg bg-[#B7F52A] text-[#111317] text-[11px] font-black uppercase">
-              View / Print PDF
-            </button>
-          </div>
-        `;
-      } else if (slot.type === 'upload' && docEntry?.storagePath) {
+      if (docEntry?.storagePath) {
         controls = `
           <div class="flex items-center gap-2 flex-wrap">
             <button type="button" data-admin-preview-slot="${slot.key}"
@@ -729,6 +715,33 @@ document.addEventListener('DOMContentLoaded', () => {
             <button type="button" data-admin-reject-slot="${slot.key}"
               class="px-3 py-1.5 rounded-lg bg-red-950 text-red-200 border border-red-500/40 text-[11px] font-bold uppercase">
               Request Re-upload
+            </button>
+          </div>
+        `;
+      } else if (docEntry?.category === 'esign') {
+        const extra =
+          slot.key === 'code_of_conduct'
+            ? `<span class="text-[11px] text-slate-400">Photo Perm: <strong class="text-white">${docEntry.fields?.photoPermission === 'decline' ? 'DECLINED' : 'YES'}</strong></span>`
+            : '';
+        controls = `
+          <div class="flex items-center gap-2 flex-wrap">
+            ${extra}
+            <button type="button" data-admin-print-esign="${slot.key}"
+              class="px-3 py-1.5 rounded-lg bg-[#B7F52A] text-[#111317] text-[11px] font-black uppercase">
+              View / Print PDF
+            </button>
+          </div>
+        `;
+      } else {
+        controls = `
+          <div class="flex items-center gap-2 flex-wrap">
+            <label class="px-2.5 py-1.5 rounded-lg bg-[#17243B] hover:bg-[#213354] text-[#67DDF2] border border-[#67DDF2]/30 text-[11px] font-bold uppercase cursor-pointer">
+              + Add PDF/Photo
+              <input type="file" data-admin-upload-slot="${slot.key}" accept=".pdf,image/*" class="hidden">
+            </label>
+            <button type="button" data-admin-paper-slot="${slot.key}"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold uppercase">
+              Paper On File ✓
             </button>
           </div>
         `;
@@ -799,6 +812,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const prevBtn = e.target.closest('[data-admin-preview-slot]');
     const verifyBtn = e.target.closest('[data-admin-verify-slot]');
     const rejectBtn = e.target.closest('[data-admin-reject-slot]');
+    const paperBtn = e.target.closest('[data-admin-paper-slot]');
 
     if (printBtn) {
       const key = printBtn.getAttribute('data-admin-print-esign');
@@ -828,6 +842,22 @@ document.addEventListener('DOMContentLoaded', () => {
       renderInspectorDocs();
     }
 
+    if (paperBtn) {
+      const key = paperBtn.getAttribute('data-admin-paper-slot');
+      const payload = {
+        slotKey: key,
+        category: 'paper_on_file',
+        status: 'verified',
+        coachNote: 'Signed paper copy received & verified by coaching staff.',
+        reviewedBy: currentAdminUser?.email || '',
+        updatedAt: serverTimestamp()
+      };
+      await setDoc(doc(db, 'players', inspectedPlayer.id, 'documents', key), payload);
+      inspectedDocsMap[key] = { id: key, ...payload };
+      await recomputeAndSaveInspectedSummary();
+      renderInspectorDocs();
+    }
+
     if (rejectBtn) {
       const key = rejectBtn.getAttribute('data-admin-reject-slot');
       const note = prompt('Enter a brief note for the parent explaining what needs to be re-uploaded (e.g. "Image is blurry, please upload full page"):');
@@ -842,6 +872,36 @@ document.addEventListener('DOMContentLoaded', () => {
       inspectedDocsMap[key].coachNote = note.trim() || 'Please upload a clearer copy.';
       await recomputeAndSaveInspectedSummary();
       renderInspectorDocs();
+    }
+  });
+
+  inspectorChecklistList?.addEventListener('change', async (e) => {
+    const fileInput = e.target.closest('input[data-admin-upload-slot]');
+    const file = fileInput?.files?.[0];
+    if (!file || !inspectedPlayer) return;
+    const key = fileInput.getAttribute('data-admin-upload-slot');
+    try {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const storagePath = `player_documents/${inspectedPlayer.id}/${key}_${Date.now()}_${safeName}`;
+      await uploadBytes(ref(storage, storagePath), file, { contentType: file.type });
+      const payload = {
+        slotKey: key,
+        category: 'checklist_upload',
+        fileName: file.name,
+        fileSize: file.size,
+        mimeType: file.type || 'application/octet-stream',
+        storagePath,
+        status: 'verified',
+        coachNote: '',
+        reviewedBy: currentAdminUser?.email || '',
+        updatedAt: serverTimestamp()
+      };
+      await setDoc(doc(db, 'players', inspectedPlayer.id, 'documents', key), payload);
+      inspectedDocsMap[key] = { id: key, ...payload };
+      await recomputeAndSaveInspectedSummary();
+      renderInspectorDocs();
+    } catch (err) {
+      alert('Upload failed: ' + err.message);
     }
   });
 

@@ -438,13 +438,23 @@
               waivers, medical records, etc.) for anytime access.</p>
           </div>
 
-          <!-- Upload Custom Document Trigger -->
-          <form id="custom-doc-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <input type="text" id="custom-doc-title" required placeholder="Document title (e.g. Payment Receipt)"
+          <!-- Upload Custom or Requirement Document Trigger -->
+          <form id="custom-doc-form" class="flex flex-col sm:flex-row items-stretch sm:items-center flex-wrap gap-2">
+            <select id="custom-doc-slot-select"
+              class="px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#67DDF2]">
+              <option value="custom">Extra Saved Document (General Folder)</option>
+              <option value="fees_agreement">Requirement: Registration &amp; Team Fees Agreement</option>
+              <option value="emergency_auth">Requirement: Participation &amp; Emergency Auth</option>
+              <option value="code_of_conduct">Requirement: Code of Conduct + Photo Choice</option>
+              <option value="safety_ack">Requirement: CA Annual Safety Acknowledgment</option>
+              <option value="birth_certificate">Requirement: Birth Certificate / Age Verification</option>
+              <option value="sports_physical">Sports Physical / Medical Clearance</option>
+            </select>
+            <input type="text" id="custom-doc-title" placeholder="Title (e.g. Payment Receipt)"
               class="px-3.5 py-2.5 rounded-xl bg-[#17243B] border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-[#67DDF2]">
             <label
               class="px-4 py-2.5 rounded-xl bg-[#67DDF2] hover:bg-[#52d0e7] text-[#111317] text-xs font-black uppercase tracking-wider cursor-pointer text-center transition-colors">
-              <span>+ Upload &amp; Save File</span>
+              <span>+ Upload PDF / Photo</span>
               <input type="file" id="custom-doc-file" accept=".pdf,image/*" class="hidden">
             </label>
           </form>

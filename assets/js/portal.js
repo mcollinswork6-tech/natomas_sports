@@ -605,14 +605,15 @@ function renderChecklist() {
 
     let actionsHtml = '';
     if (slot.type === 'esign') {
-      if (status === 'completed') {
+      const hasUploadedScan = Boolean(docEntry?.storagePath);
+      if (docEntry?.category === 'esign' && status === 'completed') {
         const signedStr = formatDate(docEntry.signedAt || docEntry.updatedAt);
         actionsHtml = `
           <div class="flex items-center justify-between text-[11px] text-slate-400 pb-2">
-            <span>Signed by ${escapeHtml(docEntry.parentSignature || '')}</span>
+            <span>Signed online by ${escapeHtml(docEntry.parentSignature || '')}</span>
             <span>${escapeHtml(signedStr)}</span>
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-2 gap-2">
             <button type="button" data-print-esign="${slot.key}"
               class="py-2.5 px-3 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] text-xs font-black uppercase tracking-wider">
               View / Save PDF
@@ -623,12 +624,45 @@ function renderChecklist() {
             </button>
           </div>
         `;
+      } else if (hasUploadedScan) {
+        actionsHtml = `
+          <div class="flex items-center justify-between text-[11px] text-slate-400 pb-2 truncate">
+            <span class="truncate pr-2">📄 ${escapeHtml(docEntry.fileName || 'Uploaded signed copy')}</span>
+            <span>${escapeHtml(formatBytes(docEntry.fileSize))}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-preview-slot="${slot.key}"
+              class="py-2.5 px-2.5 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] text-[11px] font-black uppercase tracking-wider">
+              View / Save
+            </button>
+            <label class="py-2.5 px-2.5 rounded-xl bg-[#17243B] hover:bg-[#213354] text-slate-200 border border-slate-700 text-[11px] font-bold uppercase tracking-wider text-center cursor-pointer">
+              <span>Replace File</span>
+              <input type="file" data-upload-slot="${slot.key}" accept=".pdf,image/*" class="hidden">
+            </label>
+            <button type="button" data-open-esign="${slot.key}"
+              class="py-2.5 px-2.5 rounded-xl bg-[#17243B] hover:bg-[#213354] text-[#67DDF2] border border-[#67DDF2]/30 text-[11px] font-bold uppercase tracking-wider">
+              Sign Online
+            </button>
+          </div>
+        `;
+      } else if (docEntry?.category === 'paper_on_file') {
+        actionsHtml = `
+          <div class="p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-xs text-emerald-200 font-semibold text-center">
+            ✓ Signed paper copy verified on file with team manager
+          </div>
+        `;
       } else {
         actionsHtml = `
-          <button type="button" data-open-esign="${slot.key}"
-            class="w-full py-3 px-4 rounded-xl bg-[#67DDF2] hover:bg-[#52d0e7] text-[#111317] text-xs font-black uppercase tracking-wider transition-colors">
-            Review &amp; Sign Online &rarr;
-          </button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button type="button" data-open-esign="${slot.key}"
+              class="py-3 px-3.5 rounded-xl bg-[#67DDF2] hover:bg-[#52d0e7] text-[#111317] text-xs font-black uppercase tracking-wider transition-colors">
+              Sign Online &rarr;
+            </button>
+            <label class="py-3 px-3.5 rounded-xl bg-[#17243B] hover:bg-[#213354] text-[#B7F52A] border border-[#B7F52A]/40 text-xs font-black uppercase tracking-wider text-center cursor-pointer transition-colors flex items-center justify-center">
+              <span>+ Add PDF / Photo</span>
+              <input type="file" data-upload-slot="${slot.key}" accept=".pdf,image/*" class="hidden">
+            </label>
+          </div>
         `;
       }
     } else {
@@ -1182,12 +1216,25 @@ customDocFileInput?.addEventListener('change', async () => {
   const file = customDocFileInput.files?.[0];
   if (!file || !activePlayer) return;
 
-  const title = customDocTitleInput.value.trim() || file.name;
+  const slotSelectEl = document.getElementById('custom-doc-slot-select');
+  const selectedTarget = slotSelectEl?.value || 'custom';
+
   if (file.size > 15 * 1024 * 1024) {
     alert('File exceeds 15 MB limit.');
     customDocFileInput.value = '';
     return;
   }
+
+  // If the parent selected one of the checklist requirements, route directly into that requirement slot so it auto-updates!
+  if (selectedTarget !== 'custom') {
+    await handleSlotFileUpload(selectedTarget, file, customDocFileInput);
+    customDocTitleInput.value = '';
+    customDocFileInput.value = '';
+    if (slotSelectEl) slotSelectEl.value = 'custom';
+    return;
+  }
+
+  const title = customDocTitleInput.value.trim() || file.name;
 
   try {
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');

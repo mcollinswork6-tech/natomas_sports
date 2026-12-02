@@ -44,9 +44,9 @@
 <body
   class="bg-[#111317] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-[#B7F52A] selection:text-[#111317] relative">
 
-  <!-- TOP ALERT BANNER (Midnight Navy with Ice Blue & Lime Accents) -->
-  <div
-    class="bg-[#17243B] border-b border-[#67DDF2]/30 text-slate-100 text-xs md:text-sm py-2 px-4 text-center tracking-wide">
+  <!-- TOP ALERT BANNER (Hidden while tryouts/registration closed) -->
+  <div style="display: none !important;" aria-hidden="true"
+    class="hidden bg-[#17243B] border-b border-[#67DDF2]/30 text-slate-100 text-xs md:text-sm py-2 px-4 text-center tracking-wide">
     <div class="max-w-7xl mx-auto flex items-center justify-center flex-wrap gap-2">
       <span
         class="inline-block px-2.5 py-0.5 bg-[#B7F52A] text-[#111317] rounded-full text-xs font-black uppercase tracking-wider">Tryouts</span>
@@ -92,16 +92,6 @@
             class="px-3 py-2 text-sm font-semibold text-slate-300 hover:text-[#67DDF2] transition-colors">Contact</a>
         </nav>
 
-        <div class="hidden md:flex items-center space-x-3">
-          <a href="portal"
-            class="px-4 py-2.5 rounded-xl bg-[#17243B] hover:bg-[#20314f] text-[#67DDF2] border border-[#67DDF2]/40 text-xs uppercase tracking-wider font-black transition-colors">
-            Player Portal
-          </a>
-          <a href="tryouts" class="btn-brand-lime px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider font-black">
-            Join 11U Team
-          </a>
-        </div>
-
         <div class="flex md:hidden">
           <button id="mobile-menu-btn" type="button"
             class="text-slate-300 hover:text-[#67DDF2] focus:outline-none p-2 rounded-lg bg-[#17243B] border border-slate-700"
@@ -128,16 +118,6 @@
         class="block px-3 py-2.5 rounded-xl text-base font-medium text-slate-200 hover:bg-[#17243B] hover:text-[#67DDF2]">Documents</a>
       <a href="contact"
         class="block px-3 py-2.5 rounded-xl text-base font-medium text-slate-200 hover:bg-[#17243B] hover:text-[#67DDF2]">Contact</a>
-      <div class="pt-3 grid grid-cols-1 gap-2">
-        <a href="portal"
-          class="block text-center py-3 rounded-xl bg-[#17243B] border border-[#67DDF2]/40 text-[#67DDF2] text-xs uppercase tracking-wider font-black">
-          Player &amp; Family Portal
-        </a>
-        <a href="tryouts"
-          class="block text-center btn-brand-lime py-3 rounded-xl text-xs uppercase tracking-wider font-black">
-          Register for 11U Tryouts
-        </a>
-      </div>
     </div>
   </header>
 
@@ -353,7 +333,6 @@
         <a href="/" class="hover:text-white">Home</a>
         <a href="travel-baseball" class="hover:text-white">Travel Baseball</a>
         <a href="documents" class="hover:text-white">Documents</a>
-        <a href="portal" class="text-[#67DDF2] font-bold hover:underline">Player Portal</a>
         <a href="tryouts" class="hover:text-white">11U Tryouts</a>
         <a href="contact" class="hover:text-white">Contact</a>
         <a href="admin" class="text-slate-500 hover:text-[#67DDF2] transition-colors font-medium">Coach Portal</a>
