@@ -583,6 +583,9 @@ document.addEventListener('DOMContentLoaded', () => {
               </svg>
               <span>Gmail</span>
             </button>
+            <button type="button" class="promote-row-btn px-2.5 py-1.5 rounded-lg bg-[#B7F52A]/15 hover:bg-[#B7F52A]/30 border border-[#B7F52A]/40 text-[#B7F52A] font-black text-xs transition-colors" data-promote-id="${reg.id}" title="Add to Active Roster">
+              + Roster
+            </button>
             <button type="button" class="view-player-btn px-3 py-1.5 rounded-lg bg-[#17243B] hover:bg-[#202f4a] border border-[#67DDF2]/30 text-white font-bold text-xs transition-colors" data-id="${reg.id}">
               Details
             </button>

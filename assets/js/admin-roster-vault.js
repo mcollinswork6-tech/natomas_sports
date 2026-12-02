@@ -196,8 +196,56 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==========================================
   // 1. PROMOTE TRYOUT ATHLETE TO ACTIVE ROSTER
   // ==========================================
+  async function promoteSingleTryoutById(rawId) {
+    const regId = String(rawId || '').trim().replace(/^#+/, '');
+    if (!regId) throw new Error('Missing tryout registration ID.');
+
+    const regSnap = await getDoc(doc(db, 'tryout_registrations', regId));
+    if (!regSnap.exists()) {
+      throw new Error(`Could not find tryout registration record (${regId}).`);
+    }
+    const reg = regSnap.data();
+    const normalizedEmail = (reg.email || '').toLowerCase().trim();
+
+    // Check if already promoted by tryoutRegId
+    const existingQ = query(collection(db, 'players'), where('tryoutRegId', '==', regId));
+    const existingSnap = await getDocs(existingQ);
+    if (!existingSnap.empty) {
+      return { alreadyExists: true, playerName: reg.playerName, parentEmail: normalizedEmail };
+    }
+
+    await addDoc(collection(db, 'players'), {
+      playerName: reg.playerName || '',
+      dob: reg.dob || '',
+      division: reg.division || 'Bad Hops 11U',
+      team: reg.division || 'Bad Hops 11U',
+      positions: reg.positions || '',
+      batsThrows: reg.batsThrows || '',
+      parentName: reg.parentName || '',
+      parentEmail: normalizedEmail,
+      phone: reg.phone || '',
+      medicalNotes: reg.notes || '',
+      assignedJerseyNumber: '',
+      paymentStatus: 'unpaid',
+      uniformSubmitted: false,
+      docSummary: { completedCount: 0, totalRequired: 5, pendingReviewCount: 0 },
+      tryoutRegId: regId,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+
+    await ensureRosterEmailWhitelisted(normalizedEmail);
+
+    try {
+      await updateDoc(doc(db, 'tryout_registrations', regId), { status: 'confirmed' });
+    } catch (_) {}
+
+    return { alreadyExists: false, playerName: reg.playerName, parentEmail: normalizedEmail };
+  }
+
+  // A) Promote button inside Tryout Player Details Modal
   promoteRosterBtn?.addEventListener('click', async () => {
-    const regId = modalDocIdEl?.textContent?.trim();
+    const regId = (modalDocIdEl?.textContent || '').trim().replace(/^#+/, '');
     if (!regId) return;
 
     promoteRosterBtn.disabled = true;
@@ -205,52 +253,12 @@ document.addEventListener('DOMContentLoaded', () => {
     promoteRosterBtn.textContent = 'Promoting...';
 
     try {
-      const regSnap = await getDoc(doc(db, 'tryout_registrations', regId));
-      if (!regSnap.exists()) {
-        alert('Could not find tryout registration record.');
-        return;
+      const res = await promoteSingleTryoutById(regId);
+      if (res.alreadyExists) {
+        alert(`${res.playerName} is already on the Active Roster! Switching to Active Roster tab.`);
+      } else {
+        alert(`✓ ${res.playerName} has been promoted to the Active Roster! Parent (${res.parentEmail}) can now sign into portal.html.`);
       }
-      const reg = regSnap.data();
-      const normalizedEmail = (reg.email || '').toLowerCase().trim();
-
-      // Check if already promoted by tryoutRegId
-      const existingQ = query(collection(db, 'players'), where('tryoutRegId', '==', regId));
-      const existingSnap = await getDocs(existingQ);
-      if (!existingSnap.empty) {
-        alert(`${reg.playerName} is already on the Active Roster! Switching to Active Roster tab.`);
-        document.getElementById('player-modal')?.classList.add('hidden');
-        switchMainTab('roster');
-        return;
-      }
-
-      await addDoc(collection(db, 'players'), {
-        playerName: reg.playerName || '',
-        dob: reg.dob || '',
-        division: reg.division || 'Bad Hops 11U',
-        team: reg.division || 'Bad Hops 11U',
-        positions: reg.positions || '',
-        batsThrows: reg.batsThrows || '',
-        parentName: reg.parentName || '',
-        parentEmail: normalizedEmail,
-        phone: reg.phone || '',
-        medicalNotes: reg.notes || '',
-        assignedJerseyNumber: '',
-        paymentStatus: 'unpaid',
-        uniformSubmitted: false,
-        docSummary: { completedCount: 0, totalRequired: 5, pendingReviewCount: 0 },
-        tryoutRegId: regId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      });
-
-      await ensureRosterEmailWhitelisted(normalizedEmail);
-
-      // Update tryout status to confirmed
-      try {
-        await updateDoc(doc(db, 'tryout_registrations', regId), { status: 'confirmed' });
-      } catch (_) {}
-
-      alert(`✓ ${reg.playerName} has been promoted to the Active Roster! Parent (${normalizedEmail}) can now sign into portal.html.`);
       document.getElementById('player-modal')?.classList.add('hidden');
       switchMainTab('roster');
     } catch (err) {
@@ -259,6 +267,129 @@ document.addEventListener('DOMContentLoaded', () => {
     } finally {
       promoteRosterBtn.disabled = false;
       promoteRosterBtn.textContent = origText;
+    }
+  });
+
+  // B) 1-Click "+ Roster" button directly on Tryout Registrations table rows
+  document.getElementById('registrations-tbody')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-promote-id]');
+    if (!btn) return;
+    const regId = btn.getAttribute('data-promote-id');
+    btn.disabled = true;
+    const prev = btn.textContent;
+    btn.textContent = 'Adding...';
+    try {
+      const res = await promoteSingleTryoutById(regId);
+      btn.textContent = '✓ Rostered';
+      btn.className = 'px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-black text-xs';
+      if (res.alreadyExists) {
+        alert(`${res.playerName} is already on the Active Roster.`);
+      }
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = prev;
+      alert('Error adding to roster: ' + (err.message || 'Check permissions.'));
+    }
+  });
+
+  // C) Bulk "Import from Tryout Roster" Modal inside Active Roster tab
+  const importTryoutsBtn = document.getElementById('import-tryouts-btn');
+  const tryoutImportModal = document.getElementById('tryout-import-modal');
+  const tryoutImportClose = document.getElementById('tryout-import-close');
+  const tryoutImportList = document.getElementById('tryout-import-list');
+  const tryoutImportSelectAll = document.getElementById('tryout-import-select-all');
+  const tryoutImportConfirmBtn = document.getElementById('tryout-import-confirm-btn');
+
+  importTryoutsBtn?.addEventListener('click', async () => {
+    tryoutImportModal?.classList.remove('hidden');
+    if (tryoutImportSelectAll) tryoutImportSelectAll.checked = false;
+    if (tryoutImportList) {
+      tryoutImportList.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">Loading tryout registrations...</div>`;
+    }
+
+    try {
+      const snap = await getDocs(collection(db, 'tryout_registrations'));
+      const regs = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.playerName || '').localeCompare(b.playerName || ''));
+
+      const promotedIds = new Set(rosterPlayers.map((p) => p.tryoutRegId).filter(Boolean));
+      const promotedKeys = new Set(
+        rosterPlayers.map((p) => `${(p.playerName || '').toLowerCase()}|${(p.parentEmail || '').toLowerCase()}`)
+      );
+
+      if (regs.length === 0) {
+        tryoutImportList.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">No tryout registrations found.</div>`;
+        return;
+      }
+
+      tryoutImportList.innerHTML = regs
+        .map((r) => {
+          const key = `${(r.playerName || '').toLowerCase()}|${(r.email || '').toLowerCase().trim()}`;
+          const alreadyOnRoster = promotedIds.has(r.id) || promotedKeys.has(key);
+          return `
+            <label class="flex items-center justify-between p-3.5 rounded-2xl border ${
+              alreadyOnRoster
+                ? 'bg-[#0b0c0e] border-slate-800/60 opacity-60'
+                : 'bg-[#151821] border-slate-800 hover:border-[#67DDF2]/50 cursor-pointer'
+            }">
+              <div class="flex items-center space-x-3">
+                <input type="checkbox" class="tryout-import-check rounded text-[#B7F52A]" value="${escapeHtml(r.id)}" ${
+                  alreadyOnRoster ? 'disabled' : ''
+                }>
+                <div>
+                  <div class="font-bold text-white text-xs">${escapeHtml(r.playerName || 'Player')} <span class="text-slate-400 font-normal">• DOB: ${escapeHtml(r.dob || '—')}</span></div>
+                  <div class="text-[11px] text-slate-400">Parent: ${escapeHtml(r.parentName || '—')} • <span class="text-[#67DDF2]">${escapeHtml(r.email || '')}</span></div>
+                </div>
+              </div>
+              ${
+                alreadyOnRoster
+                  ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Already on Roster ✓</span>`
+                  : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#17243B] text-slate-300">${escapeHtml(r.division || '11U')}</span>`
+              }
+            </label>
+          `;
+        })
+        .join('');
+    } catch (err) {
+      tryoutImportList.innerHTML = `<div class="text-xs text-red-400 text-center py-6">Could not load tryout registrations: ${escapeHtml(err.message)}</div>`;
+    }
+  });
+
+  tryoutImportClose?.addEventListener('click', () => tryoutImportModal?.classList.add('hidden'));
+
+  tryoutImportSelectAll?.addEventListener('change', () => {
+    tryoutImportList?.querySelectorAll('.tryout-import-check:not(:disabled)').forEach((cb) => {
+      cb.checked = tryoutImportSelectAll.checked;
+    });
+  });
+
+  tryoutImportConfirmBtn?.addEventListener('click', async () => {
+    const selected = Array.from(tryoutImportList?.querySelectorAll('.tryout-import-check:checked') || []).map(
+      (cb) => cb.value
+    );
+    if (selected.length === 0) {
+      alert('Select at least one player to add to the Active Roster.');
+      return;
+    }
+
+    tryoutImportConfirmBtn.disabled = true;
+    const orig = tryoutImportConfirmBtn.textContent;
+    tryoutImportConfirmBtn.textContent = `Importing ${selected.length} player(s)...`;
+
+    let added = 0;
+    try {
+      for (const id of selected) {
+        const res = await promoteSingleTryoutById(id);
+        if (!res.alreadyExists) added += 1;
+      }
+      tryoutImportModal?.classList.add('hidden');
+      alert(`✓ Added ${added} player(s) to the Active Roster!`);
+    } catch (err) {
+      alert('Import error: ' + (err.message || 'Check permissions.'));
+    } finally {
+      tryoutImportConfirmBtn.disabled = false;
+      tryoutImportConfirmBtn.textContent = orig;
     }
   });
 

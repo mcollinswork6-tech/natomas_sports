@@ -672,9 +672,13 @@
               class="px-4 py-2.5 rounded-xl bg-[#17243B] hover:bg-[#202f4a] border border-[#F02AA8]/40 text-[#F02AA8] text-xs font-black uppercase tracking-wider transition-colors">
               👕 Export Uniform Orders CSV
             </button>
+            <button type="button" id="import-tryouts-btn"
+              class="px-4 py-2.5 rounded-xl bg-[#17243B] hover:bg-[#202f4a] border border-[#67DDF2]/50 text-[#67DDF2] text-xs font-black uppercase tracking-wider transition-colors">
+              📥 Import from Tryout Roster
+            </button>
             <button type="button" id="add-roster-player-btn"
               class="px-4 py-2.5 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] text-xs font-black uppercase tracking-wider transition-colors">
-              + Add Player to Roster
+              + Add Player Manually
             </button>
           </div>
         </div>
@@ -1247,6 +1251,35 @@
         </div>
       </div>
       <div id="admin-preview-body" class="flex-grow bg-[#0b0c0e] overflow-auto flex items-center justify-center"></div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 9. BULK IMPORT FROM TRYOUT ROSTER MODAL    -->
+  <!-- ========================================== -->
+  <div id="tryout-import-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#111317] border border-slate-800 rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-6 py-5 border-b border-slate-800 flex items-center justify-between bg-[#151821]">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-widest text-[#67DDF2]">Tryouts &rarr; Active Roster</span>
+          <h3 class="font-heading text-xl font-black text-white uppercase">Select Tryout Players to Promote</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Check the players who made the team to add them and unlock their Family Portal.</p>
+        </div>
+        <button type="button" id="tryout-import-close" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
+      </div>
+      <div id="tryout-import-list" class="p-6 overflow-y-auto space-y-2 flex-grow">
+        <div class="text-xs text-slate-400 text-center py-6">Loading tryout registrations...</div>
+      </div>
+      <div class="px-6 py-4 border-t border-slate-800 bg-[#151821] flex items-center justify-between gap-3">
+        <label class="inline-flex items-center space-x-2 text-xs font-bold text-slate-300 cursor-pointer">
+          <input type="checkbox" id="tryout-import-select-all" class="rounded text-[#B7F52A]">
+          <span>Select All Available</span>
+        </label>
+        <button type="button" id="tryout-import-confirm-btn"
+          class="px-5 py-2.5 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] text-xs font-black uppercase tracking-wider">
+          Add Selected to Active Roster
+        </button>
+      </div>
     </div>
   </div>
 
