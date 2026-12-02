@@ -377,7 +377,7 @@ async function bootstrapAuthenticatedUser(user) {
 
   renderSiblingSwitcher();
   await selectActivePlayer(linkedPlayers[0].id);
-});
+};
 
 async function loadPaymentSettings() {
   try {
@@ -668,11 +668,10 @@ function renderChecklist() {
 
     const coachNoteHtml =
       docEntry?.coachNote && (status === 'needs_reupload' || status === 'verified')
-        ? `<div class="p-3 rounded-xl ${
-            status === 'needs_reupload'
-              ? 'bg-red-950/60 border border-red-500/40 text-red-200'
-              : 'bg-slate-800/80 border border-slate-700 text-slate-300'
-          } text-xs">
+        ? `<div class="p-3 rounded-xl ${status === 'needs_reupload'
+          ? 'bg-red-950/60 border border-red-500/40 text-red-200'
+          : 'bg-slate-800/80 border border-slate-700 text-slate-300'
+        } text-xs">
             <strong>Coach Note:</strong> ${escapeHtml(docEntry.coachNote)}
           </div>`
         : '';
@@ -743,29 +742,26 @@ function renderChecklist() {
       // File Upload Slot
       const hasFile = Boolean(docEntry?.storagePath);
       actionsHtml = `
-        ${
-          hasFile
-            ? `<div class="flex items-center justify-between text-[11px] text-slate-400 pb-2 truncate">
+        ${hasFile
+          ? `<div class="flex items-center justify-between text-[11px] text-slate-400 pb-2 truncate">
                 <span class="truncate pr-2">${escapeHtml(docEntry.fileName || 'Uploaded file')}</span>
                 <span>${escapeHtml(formatBytes(docEntry.fileSize))}</span>
               </div>`
-            : ''
+          : ''
         }
         <div class="flex items-center gap-2">
-          <label class="flex-1 py-2.5 px-3 rounded-xl ${
-            hasFile ? 'bg-[#17243B] text-slate-200 border border-slate-700' : 'bg-[#67DDF2] text-[#111317]'
-          } hover:opacity-90 text-xs font-black uppercase tracking-wider text-center cursor-pointer transition-opacity">
+          <label class="flex-1 py-2.5 px-3 rounded-xl ${hasFile ? 'bg-[#17243B] text-slate-200 border border-slate-700' : 'bg-[#67DDF2] text-[#111317]'
+        } hover:opacity-90 text-xs font-black uppercase tracking-wider text-center cursor-pointer transition-opacity">
             <span>${hasFile ? 'Replace File' : 'Upload PDF / Photo'}</span>
             <input type="file" data-upload-slot="${slot.key}" accept=".pdf,image/*" class="hidden">
           </label>
-          ${
-            hasFile
-              ? `<button type="button" data-preview-slot="${slot.key}"
+          ${hasFile
+          ? `<button type="button" data-preview-slot="${slot.key}"
                   class="py-2.5 px-3.5 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] text-xs font-black uppercase tracking-wider">
                   View / Save
                 </button>`
-              : ''
-          }
+          : ''
+        }
         </div>
       `;
     }
@@ -849,7 +845,7 @@ async function handleSlotFileUpload(slotKey, file, inputEl) {
     if (existing?.storagePath && existing.storagePath !== storagePath) {
       try {
         await deleteObject(ref(storage, existing.storagePath));
-      } catch (_) {}
+      } catch (_) { }
     }
 
     const payload = {
@@ -1360,7 +1356,7 @@ customDocsList?.addEventListener('click', async (e) => {
       if (item.storagePath) {
         try {
           await deleteObject(ref(storage, item.storagePath));
-        } catch (_) {}
+        } catch (_) { }
       }
       await deleteDoc(doc(db, 'players', activePlayer.id, 'documents', item.id));
       customDocs = customDocs.filter((d) => d.id !== item.id);
