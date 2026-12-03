@@ -127,6 +127,15 @@ service cloud.firestore {
       );
     }
 
+    function coachMatchesScheduleTeam(teamVal) {
+      let assigned = getCoachAssignedTeam();
+      return isCoach() && (
+        assigned == 'all' ||
+        teamVal == assigned ||
+        (assigned == 'Bad Hops 11U' && teamVal in ['Bad Hops 11U', 'Bad Hops 11U Travel Baseball'])
+      );
+    }
+
     // Validate required fields exist in request resource
     function hasRequiredFields(fields) {
       return request.resource.data.keys().hasAll(fields);
@@ -296,15 +305,18 @@ service cloud.firestore {
     }
 
     function isPlayerParentResource() {
-      return hasVerifiedOrApprovedParentEmail() &&
-             'parentEmail' in resource.data &&
-             resource.data.parentEmail == request.auth.token.email.lower();
+      return hasVerifiedOrApprovedParentEmail() && (
+        ('parentEmail' in resource.data && resource.data.parentEmail == request.auth.token.email.lower()) ||
+        ('portalEmails' in resource.data && request.auth.token.email.lower() in resource.data.portalEmails)
+      );
     }
 
     function isParentOfPlayer(playerId) {
       return hasVerifiedOrApprovedParentEmail() &&
-             exists(/databases/$(database)/documents/players/$(playerId)) &&
-             get(/databases/$(database)/documents/players/$(playerId)).data.parentEmail == request.auth.token.email.lower();
+             exists(/databases/$(database)/documents/players/$(playerId)) && (
+               get(/databases/$(database)/documents/players/$(playerId)).data.get('parentEmail', '') == request.auth.token.email.lower() ||
+               request.auth.token.email.lower() in get(/databases/$(database)/documents/players/$(playerId)).data.get('portalEmails', [])
+             );
     }
 
     // Lookup directory of approved roster parent emails (Admin-managed only)
@@ -332,6 +344,24 @@ service cloud.firestore {
       allow write: if isOrgAdmin();
     }
 
+    // Organization & Team Schedule / Calendar Events
+    // Public events show on calendar.html; Team events show in Family, Coaches, and Admin portals
+    match /schedule_events/{eventId} {
+      allow read: if resource.data.visibility == 'public' ||
+                     (resource.data.visibility == 'team' && (isRosterParent() || isCoach() || isOrgAdmin())) ||
+                     isOrgAdmin();
+      allow create, update: if isOrgAdmin() || (
+        isCoach() &&
+        request.resource.data.visibility == 'team' &&
+        coachMatchesScheduleTeam(request.resource.data.team)
+      );
+      allow delete: if isOrgAdmin() || (
+        isCoach() &&
+        resource.data.visibility == 'team' &&
+        coachMatchesScheduleTeam(resource.data.team)
+      );
+    }
+
     // Active Roster Athletes & Player Profiles
     // Coaches get Read-Only access scoped to their assigned team; Org Admins have full control
     match /players/{playerId} {
@@ -341,6 +371,8 @@ service cloud.firestore {
         isPlayerParentResource() &&
         areImmutableFieldsUnchanged([
           'parentEmail',
+          'portalEmails',
+          'additionalEmails',
           'team',
           'division',
           'assignedJerseyNumber',

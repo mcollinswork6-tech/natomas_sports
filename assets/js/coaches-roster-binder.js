@@ -1,4 +1,4 @@
-// Coaches & Field Portal Controller — Team Roster, Dugout Emergency Cards & Field Binder
+// Coaches & Field Portal Controller — Team Roster, Dugout Emergency Cards, Team Scheduler & Field Binder
 import {
   auth,
   db,
@@ -6,26 +6,36 @@ import {
   getStaffProfile,
   onAuthStateChanged,
   collection,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
   query,
   where,
   onSnapshot,
+  serverTimestamp,
   ref,
   getDownloadURL
 } from './firebase-config.js';
 
 import { escapeHtml } from './packet-templates.js';
+import { createCalendarWidget, addDaysIso } from './calendar-shared.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   // Tabs & Views
   const tabBtnCoachRoster = document.getElementById('tab-btn-coach-roster');
+  const tabBtnCoachSchedule = document.getElementById('tab-btn-coach-schedule');
   const tabBtnCoachBinder = document.getElementById('tab-btn-coach-binder');
   const tabBtnRegistrations = document.getElementById('tab-btn-registrations');
   const tabBtnEvaluations = document.getElementById('tab-btn-evaluations');
 
   const viewCoachRoster = document.getElementById('view-coach-roster');
+  const viewCoachSchedule = document.getElementById('view-coach-schedule');
   const viewCoachBinder = document.getElementById('view-coach-binder');
   const viewRegistrations = document.getElementById('view-registrations');
   const viewEvaluations = document.getElementById('view-evaluations');
+
+  const coachCalendarMount = document.getElementById('coach-calendar-mount');
 
   // Header Role / Admin Switcher
   const adminSwitchLink = document.getElementById('coach-admin-switch-link');
@@ -64,18 +74,26 @@ document.addEventListener('DOMContentLoaded', () => {
   const previewBody = document.getElementById('coach-preview-body');
 
   let staffProfile = null;
+  let currentCoachUser = null;
   let teamPlayers = [];
   let binderDocs = [];
   let unsubPlayers = null;
   let unsubBinder = null;
+  let unsubScheduleTeam = null;
+  let unsubSchedulePublic = null;
+  let coachTeamEvents = [];
+  let coachPublicEvents = [];
+  let coachCalendarWidget = null;
   const avatarUrlCache = {};
 
   const inactiveTabClass =
     'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800';
 
   function activateCoachTab(target) {
-    [viewCoachRoster, viewCoachBinder, viewRegistrations, viewEvaluations].forEach((v) => v?.classList.add('hidden'));
-    [tabBtnCoachRoster, tabBtnCoachBinder, tabBtnRegistrations, tabBtnEvaluations].forEach((b) => {
+    [viewCoachRoster, viewCoachSchedule, viewCoachBinder, viewRegistrations, viewEvaluations].forEach((v) =>
+      v?.classList.add('hidden')
+    );
+    [tabBtnCoachRoster, tabBtnCoachSchedule, tabBtnCoachBinder, tabBtnRegistrations, tabBtnEvaluations].forEach((b) => {
       if (b) b.className = inactiveTabClass;
     });
 
@@ -84,6 +102,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (tabBtnCoachRoster) {
         tabBtnCoachRoster.className =
           'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#B7F52A] border border-[#B7F52A]/40 shadow-[0_0_12px_rgba(183,245,42,0.2)]';
+      }
+    } else if (target === 'schedule') {
+      viewCoachSchedule?.classList.remove('hidden');
+      if (tabBtnCoachSchedule) {
+        tabBtnCoachSchedule.className =
+          'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#67DDF2] border border-[#67DDF2]/40 shadow-[0_0_12px_rgba(103,221,242,0.2)]';
       }
     } else if (target === 'binder') {
       viewCoachBinder?.classList.remove('hidden');
@@ -95,6 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   tabBtnCoachRoster?.addEventListener('click', () => activateCoachTab('roster'));
+  tabBtnCoachSchedule?.addEventListener('click', () => activateCoachTab('schedule'));
   tabBtnCoachBinder?.addEventListener('click', () => activateCoachTab('binder'));
 
   function getInitials(name = '') {
@@ -129,6 +154,102 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function coachOwnsTeamEvent(ev) {
+    if (!staffProfile) return false;
+    if (staffProfile.isOrgAdmin) return true;
+    if (ev.visibility !== 'team') return false;
+    const assigned = staffProfile.team || 'Bad Hops 11U';
+    if (assigned === 'all') return true;
+    if (ev.team === assigned) return true;
+    if (assigned === 'Bad Hops 11U' && ['Bad Hops 11U', 'Bad Hops 11U Travel Baseball'].includes(ev.team)) return true;
+    return false;
+  }
+
+  function eventVisibleToCoach(ev) {
+    if (!staffProfile) return false;
+    if (staffProfile.isOrgAdmin || staffProfile.team === 'all') return true;
+    if (ev.visibility === 'public') return true;
+    const assigned = staffProfile.team || 'Bad Hops 11U';
+    if (!ev.team || ev.team === 'All NSA' || ev.team === 'All NSA Teams' || ev.team === assigned) return true;
+    if (assigned === 'Bad Hops 11U' && ['Bad Hops 11U', 'Bad Hops 11U Travel Baseball'].includes(ev.team)) return true;
+    return false;
+  }
+
+  function refreshCoachCalendarEvents() {
+    if (!coachCalendarWidget) return;
+    const map = new Map();
+    coachPublicEvents.forEach((e) => map.set(e.id, e));
+    coachTeamEvents.forEach((e) => {
+      if (eventVisibleToCoach(e)) map.set(e.id, e);
+    });
+    coachCalendarWidget.setEvents(Array.from(map.values()));
+  }
+
+  function initAndStartCoachSchedule() {
+    if (!coachCalendarMount || !staffProfile) return;
+    const defaultTeam =
+      staffProfile.team && staffProfile.team !== 'all' ? staffProfile.team : 'Bad Hops 11U';
+
+    coachCalendarWidget = createCalendarWidget(coachCalendarMount, {
+      role: staffProfile.isOrgAdmin ? 'admin' : 'coach',
+      defaultTeam,
+      allowPublicToggle: staffProfile.isOrgAdmin,
+      allowAnyTeam: staffProfile.isOrgAdmin || staffProfile.team === 'all',
+      showVisibilityBadge: true,
+      canManage: true,
+      canEditEvent: (ev) => coachOwnsTeamEvent(ev),
+      onSaveEvent: async (payload, existingId, repeatWeeks) => {
+        const cleanPayload = {
+          ...payload,
+          visibility: staffProfile.isOrgAdmin ? payload.visibility : 'team',
+          team:
+            staffProfile.isOrgAdmin || staffProfile.team === 'all'
+              ? payload.team || defaultTeam
+              : defaultTeam
+        };
+
+        if (existingId) {
+          await updateDoc(doc(db, 'schedule_events', existingId), {
+            ...cleanPayload,
+            updatedBy: currentCoachUser?.email || '',
+            updatedAt: serverTimestamp()
+          });
+        } else {
+          for (let i = 0; i < repeatWeeks; i++) {
+            await addDoc(collection(db, 'schedule_events'), {
+              ...cleanPayload,
+              date: addDaysIso(cleanPayload.date, i * 7),
+              createdBy: currentCoachUser?.email || '',
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            });
+          }
+        }
+      },
+      onDeleteEvent: async (ev) => {
+        await deleteDoc(doc(db, 'schedule_events', ev.id));
+      }
+    });
+
+    unsubScheduleTeam = onSnapshot(
+      query(collection(db, 'schedule_events'), where('visibility', '==', 'team')),
+      (snap) => {
+        coachTeamEvents = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        refreshCoachCalendarEvents();
+      },
+      (err) => console.warn('Coach team schedule error:', err)
+    );
+
+    unsubSchedulePublic = onSnapshot(
+      query(collection(db, 'schedule_events'), where('visibility', '==', 'public')),
+      (snap) => {
+        coachPublicEvents = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        refreshCoachCalendarEvents();
+      },
+      (err) => console.warn('Coach public schedule error:', err)
+    );
+  }
+
   onAuthStateChanged(auth, async (user) => {
     if (unsubPlayers) {
       unsubPlayers();
@@ -138,14 +259,24 @@ document.addEventListener('DOMContentLoaded', () => {
       unsubBinder();
       unsubBinder = null;
     }
+    if (unsubScheduleTeam) {
+      unsubScheduleTeam();
+      unsubScheduleTeam = null;
+    }
+    if (unsubSchedulePublic) {
+      unsubSchedulePublic();
+      unsubSchedulePublic = null;
+    }
 
     if (!user || !user.emailVerified) {
       staffProfile = null;
+      currentCoachUser = null;
       return;
     }
 
     staffProfile = await getStaffProfile(user);
     if (!staffProfile.authorized) return;
+    currentCoachUser = user;
 
     if (staffProfile.isOrgAdmin) {
       adminSwitchLink?.classList.remove('hidden');
@@ -159,6 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     startTeamRosterSubscription();
+    initAndStartCoachSchedule();
     startBinderSubscription();
   });
 
@@ -232,7 +364,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const filtered = scoped.filter((p) => {
       if (!term) return true;
-      const hay = `${p.playerName || ''} ${p.assignedJerseyNumber || ''} ${p.positions || ''} ${p.parentName || ''}`.toLowerCase();
+      const extraPhones = (p.additionalPhones || []).map((ph) => `${ph?.label || ''} ${ph?.phone || ''}`).join(' ');
+      const hay = `${p.playerName || ''} ${p.assignedJerseyNumber || ''} ${p.positions || ''} ${p.parentName || ''} ${p.phone || ''} ${extraPhones}`.toLowerCase();
       return hay.includes(term);
     });
 
@@ -288,6 +421,11 @@ document.addEventListener('DOMContentLoaded', () => {
                   ? `<a href="tel:${escapeHtml(p.phone)}" class="text-[11px] text-[#B7F52A] hover:underline font-bold">${escapeHtml(p.phone)}</a>`
                   : `<span class="text-[11px] text-slate-500">—</span>`
               }
+              ${
+                Array.isArray(p.additionalPhones) && p.additionalPhones.length > 0
+                  ? `<span class="text-[10px] text-slate-400 ml-1">+${p.additionalPhones.length} more</span>`
+                  : ''
+              }
             </td>
             <td class="p-4">${medAlert}</td>
             <td class="p-4">${eligBadge}</td>
@@ -341,14 +479,29 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="font-semibold leading-relaxed">${escapeHtml(medText)}</div>
     `;
 
+    const extraPhoneButtons = Array.isArray(p.additionalPhones)
+      ? p.additionalPhones
+          .filter((ph) => ph && ph.phone)
+          .map(
+            (ph) => `
+              <div class="pt-2 border-t border-slate-800/80 mt-2">
+                <div class="text-[10px] font-bold uppercase text-[#67DDF2]">${escapeHtml(ph.label || 'Additional Contact')}</div>
+                <a href="tel:${escapeHtml(ph.phone)}" class="mt-1 inline-block px-3.5 py-1.5 rounded-xl bg-[#17243B] hover:bg-[#213354] border border-[#B7F52A]/40 text-[#B7F52A] font-black uppercase text-xs tracking-wider">📞 Call ${escapeHtml(ph.phone)}</a>
+              </div>
+            `
+          )
+          .join('')
+      : '';
+
     emPrimaryBox.innerHTML = `
       <div class="text-[10px] font-bold uppercase text-slate-400">Primary Parent / Guardian</div>
       <div class="font-bold text-white text-sm mt-0.5">${escapeHtml(p.parentName || '—')}</div>
       ${
         p.phone
           ? `<a href="tel:${escapeHtml(p.phone)}" class="mt-2 inline-block px-4 py-2 rounded-xl bg-[#B7F52A] text-[#111317] font-black uppercase text-xs tracking-wider">📞 Call ${escapeHtml(p.phone)}</a>`
-          : `<span class="text-xs text-slate-500">No phone listed</span>`
+          : `<span class="text-xs text-slate-500">No primary phone listed</span>`
       }
+      ${extraPhoneButtons}
     `;
 
     const em = p.emergencyInfo || {};

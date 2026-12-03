@@ -228,6 +228,10 @@
             class="hidden md:inline-block text-xs font-bold text-slate-300 hover:text-[#67DDF2] px-3 py-1.5 rounded-lg bg-[#151821] border border-slate-800">
             Public Docs
           </a>
+          <a href="#portal-schedule-section"
+            class="hidden md:inline-block text-xs font-bold text-[#67DDF2] hover:text-[#B7F52A] px-3 py-1.5 rounded-lg bg-[#151821] border border-slate-800">
+            📅 Team Calendar
+          </a>
           <a id="portal-admin-link" href="coaches"
             class="hidden text-xs font-black text-[#B7F52A] hover:underline px-3 py-1.5 rounded-lg bg-[#17243B] border border-[#B7F52A]/30">
             ⚾ Coaches Portal &rarr;
@@ -313,10 +317,10 @@
               <span class="text-[10px] uppercase tracking-wider text-slate-500 font-bold block">Uniform Order</span>
               <span id="player-uniform-status" class="text-slate-300 font-bold mt-0.5 block">Not Submitted</span>
             </div>
-            <div class="p-3 rounded-xl bg-[#151821] border border-slate-800/80">
-              <span class="text-[10px] uppercase tracking-wider text-slate-500 font-bold block">First Practice</span>
-              <span class="text-[#67DDF2] font-bold mt-0.5 block">Wed, Dec 2 • 5:30 PM</span>
-            </div>
+            <a href="#portal-schedule-section" class="p-3 rounded-xl bg-[#151821] hover:bg-[#17243B] border border-slate-800/80 transition-colors block">
+              <span class="text-[10px] uppercase tracking-wider text-slate-500 font-bold block">Next Team Event</span>
+              <span id="player-next-event-display" class="text-[#67DDF2] font-bold mt-0.5 block truncate">View Calendar &darr;</span>
+            </a>
           </div>
         </div>
 
@@ -347,6 +351,18 @@
         </div>
 
       </div>
+
+      <!-- SECTION: LIVE TEAM SCHEDULE & CALENDAR -->
+      <section id="portal-schedule-section" class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-black uppercase tracking-widest text-[#67DDF2]">Practices, Games &amp; Team Events</span>
+            <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-wider">Team Schedule &amp; Calendar</h2>
+          </div>
+          <p class="text-xs text-slate-400">Live updates from your coaching staff • Click any event for field location &amp; uniform notes</p>
+        </div>
+        <div id="portal-calendar-mount"></div>
+      </section>
 
       <!-- SECTION: ROSTER-ONLY TEAM HANDOUTS & PACKET PDFS -->
       <section class="bg-[#111317] border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-5">

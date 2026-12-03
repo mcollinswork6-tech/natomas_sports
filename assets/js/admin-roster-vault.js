@@ -38,6 +38,11 @@ import {
   openPrintableWaiverWindow
 } from './packet-templates.js';
 
+import {
+  createCalendarWidget,
+  addDaysIso
+} from './calendar-shared.js';
+
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.current-year').forEach((el) => {
     el.textContent = new Date().getFullYear();
@@ -57,12 +62,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Tabs & Views
   const tabBtnRoster = document.getElementById('tab-btn-roster');
+  const tabBtnSchedule = document.getElementById('tab-btn-schedule');
   const tabBtnVault = document.getElementById('tab-btn-vault');
   const tabBtnStaff = document.getElementById('tab-btn-staff');
 
   const viewRoster = document.getElementById('view-roster');
+  const viewSchedule = document.getElementById('view-schedule');
   const viewVault = document.getElementById('view-vault');
   const viewStaff = document.getElementById('view-staff');
+
+  const adminCalendarMount = document.getElementById('admin-calendar-mount');
 
   // Staff Access Manager Elements
   const staffAddForm = document.getElementById('staff-add-form');
@@ -101,6 +110,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const inspectorPaymentSelect = document.getElementById('inspector-payment-select');
   const inspectorSaveMetaBtn = document.getElementById('inspector-save-meta-btn');
   const inspectorSaveMsg = document.getElementById('inspector-save-msg');
+  const inspectorParentNameInput = document.getElementById('inspector-parent-name-input');
+  const inspectorParentEmailInput = document.getElementById('inspector-parent-email-input');
+  const inspectorParentPhoneInput = document.getElementById('inspector-parent-phone-input');
+  const inspectorExtraEmailsList = document.getElementById('inspector-extra-emails-list');
+  const inspectorNewEmailInput = document.getElementById('inspector-new-email-input');
+  const inspectorAddEmailBtn = document.getElementById('inspector-add-email-btn');
+  const inspectorExtraPhonesList = document.getElementById('inspector-extra-phones-list');
+  const inspectorNewPhoneLabel = document.getElementById('inspector-new-phone-label');
+  const inspectorNewPhoneInput = document.getElementById('inspector-new-phone-input');
+  const inspectorAddPhoneBtn = document.getElementById('inspector-add-phone-btn');
+  const inspectorSaveContactsBtn = document.getElementById('inspector-save-contacts-btn');
+  const inspectorContactsMsg = document.getElementById('inspector-contacts-msg');
   const inspectorUniformBox = document.getElementById('inspector-uniform-box');
   const inspectorChecklistList = document.getElementById('inspector-checklist-list');
   const inspectorCustomList = document.getElementById('inspector-custom-list');
@@ -144,19 +165,23 @@ document.addEventListener('DOMContentLoaded', () => {
   let unsubRosterEmails = null;
   let unsubVault = null;
   let unsubStaff = null;
+  let unsubSchedule = null;
   let vaultDocs = [];
   let customStaffDocs = [];
+  let adminCalendarWidget = null;
   let activeVaultFilter = 'all';
   let inspectedPlayer = null;
   let inspectedDocsMap = {};
   let inspectedCustomDocs = [];
+  let draftExtraEmails = [];
+  let draftExtraPhones = [];
 
   const inactiveTabClass =
     'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800';
 
   function switchMainTab(target) {
-    [viewRoster, viewVault, viewStaff].forEach((v) => v?.classList.add('hidden'));
-    [tabBtnRoster, tabBtnVault, tabBtnStaff].forEach((b) => {
+    [viewRoster, viewSchedule, viewVault, viewStaff].forEach((v) => v?.classList.add('hidden'));
+    [tabBtnRoster, tabBtnSchedule, tabBtnVault, tabBtnStaff].forEach((b) => {
       if (b) b.className = inactiveTabClass;
     });
 
@@ -165,6 +190,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (tabBtnRoster) {
         tabBtnRoster.className =
           'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#F02AA8] border border-[#F02AA8]/40 shadow-[0_0_12px_rgba(240,42,168,0.2)]';
+      }
+    } else if (target === 'schedule') {
+      viewSchedule?.classList.remove('hidden');
+      if (tabBtnSchedule) {
+        tabBtnSchedule.className =
+          'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#B7F52A] border border-[#B7F52A]/40 shadow-[0_0_12px_rgba(183,245,42,0.2)]';
       }
     } else if (target === 'vault') {
       viewVault?.classList.remove('hidden');
@@ -182,6 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   tabBtnRoster?.addEventListener('click', () => switchMainTab('roster'));
+  tabBtnSchedule?.addEventListener('click', () => switchMainTab('schedule'));
   tabBtnVault?.addEventListener('click', () => switchMainTab('vault'));
   tabBtnStaff?.addEventListener('click', () => switchMainTab('staff'));
 
@@ -258,6 +290,10 @@ document.addEventListener('DOMContentLoaded', () => {
       unsubStaff();
       unsubStaff = null;
     }
+    if (unsubSchedule) {
+      unsubSchedule();
+      unsubSchedule = null;
+    }
   }
 
   // Auth Listener strictly enforcing Association Admin access
@@ -315,9 +351,57 @@ document.addEventListener('DOMContentLoaded', () => {
 
     startRosterSubscription();
     startRosterEmailsSubscription();
+    startScheduleSubscription();
     startVaultSubscription();
     startStaffSubscription();
   });
+
+  if (adminCalendarMount) {
+    adminCalendarWidget = createCalendarWidget(adminCalendarMount, {
+      role: 'admin',
+      defaultTeam: 'Bad Hops 11U',
+      allowPublicToggle: true,
+      allowAnyTeam: true,
+      showVisibilityBadge: true,
+      canManage: true,
+      canEditEvent: () => true,
+      onSaveEvent: async (payload, existingId, repeatWeeks) => {
+        if (existingId) {
+          await updateDoc(doc(db, 'schedule_events', existingId), {
+            ...payload,
+            updatedBy: currentAdminUser?.email || '',
+            updatedAt: serverTimestamp()
+          });
+        } else {
+          for (let i = 0; i < repeatWeeks; i++) {
+            await addDoc(collection(db, 'schedule_events'), {
+              ...payload,
+              date: addDaysIso(payload.date, i * 7),
+              createdBy: currentAdminUser?.email || '',
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            });
+          }
+        }
+      },
+      onDeleteEvent: async (ev) => {
+        await deleteDoc(doc(db, 'schedule_events', ev.id));
+      }
+    });
+  }
+
+  function startScheduleSubscription() {
+    unsubSchedule = onSnapshot(
+      collection(db, 'schedule_events'),
+      (snap) => {
+        const events = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        adminCalendarWidget?.setEvents(events);
+      },
+      (err) => {
+        console.warn('Schedule snapshot error:', err);
+      }
+    );
+  }
 
   const avatarUrlCache = {};
 
@@ -428,7 +512,10 @@ document.addEventListener('DOMContentLoaded', () => {
       batsThrows: reg.batsThrows || '',
       parentName: reg.parentName || '',
       parentEmail: normalizedEmail,
+      portalEmails: normalizedEmail ? [normalizedEmail] : [],
+      additionalEmails: [],
       phone: reg.phone || '',
+      additionalPhones: [],
       medicalNotes: reg.notes || '',
       assignedJerseyNumber: '',
       paymentStatus: 'unpaid',
@@ -561,6 +648,7 @@ document.addEventListener('DOMContentLoaded', () => {
           rosterEmailsMap[d.id.toLowerCase()] = d.data();
         });
         renderRosterMetricsAndTable();
+        if (inspectedPlayer) renderInspectorExtraEmails();
       },
       (err) => {
         console.warn('Roster emails snapshot error:', err);
@@ -608,7 +696,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const term = (rosterSearchInput?.value || '').trim().toLowerCase();
     const filtered = rosterPlayers.filter((p) => {
       if (!term) return true;
-      const hay = `${p.playerName || ''} ${p.parentName || ''} ${p.parentEmail || ''} ${p.assignedJerseyNumber || ''}`.toLowerCase();
+      const extraEmailsStr = (p.additionalEmails || []).join(' ');
+      const extraPhonesStr = (p.additionalPhones || [])
+        .map((ph) => `${ph?.label || ''} ${ph?.phone || ''}`)
+        .join(' ');
+      const hay = `${p.playerName || ''} ${p.parentName || ''} ${p.parentEmail || ''} ${extraEmailsStr} ${p.phone || ''} ${extraPhonesStr} ${p.assignedJerseyNumber || ''}`.toLowerCase();
       return hay.includes(term);
     });
 
@@ -672,18 +764,41 @@ document.addEventListener('DOMContentLoaded', () => {
             </td>
             <td class="p-4">
               <div class="font-semibold text-slate-200">${escapeHtml(p.parentName || '—')}</div>
-              <div class="text-[11px] text-[#67DDF2]">${escapeHtml(p.parentEmail || '')}</div>
               ${
-                p.parentEmail
-                  ? rosterEmailsMap[(p.parentEmail || '').toLowerCase()]?.coachApproved
-                    ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Login Approved</span>`
-                    : `<button type="button" data-approve-parent-login="${escapeHtml((p.parentEmail || '').toLowerCase())}"
-                        class="mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#17243B] hover:bg-[#213354] text-[#B7F52A] border border-[#B7F52A]/40 transition-colors"
-                        title="Bypass email inbox link if parent has not received Yahoo/ISP verification email">
-                        ✓ Approve Parent Login
-                      </button>`
+                p.phone || (Array.isArray(p.additionalPhones) && p.additionalPhones.length > 0)
+                  ? `<div class="text-[11px] text-slate-400">
+                      ${p.phone ? escapeHtml(p.phone) : ''}
+                      ${
+                        Array.isArray(p.additionalPhones) && p.additionalPhones.length > 0
+                          ? `<span class="text-slate-500">${p.phone ? ' • ' : ''}+${p.additionalPhones.length} phone${p.additionalPhones.length === 1 ? '' : 's'}</span>`
+                          : ''
+                      }
+                    </div>`
                   : ''
               }
+              <div class="space-y-1 mt-1">
+                ${[p.parentEmail, ...(Array.isArray(p.additionalEmails) ? p.additionalEmails : [])]
+                  .map((em) => (em || '').toLowerCase().trim())
+                  .filter((em, idx, arr) => em && arr.indexOf(em) === idx)
+                  .map((em) => {
+                    const approved = rosterEmailsMap[em]?.coachApproved === true;
+                    return `
+                      <div class="flex items-center flex-wrap gap-1.5">
+                        <span class="text-[11px] text-[#67DDF2]">${escapeHtml(em)}</span>
+                        ${
+                          approved
+                            ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Approved</span>`
+                            : `<button type="button" data-approve-parent-login="${escapeHtml(em)}"
+                                class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#17243B] hover:bg-[#213354] text-[#B7F52A] border border-[#B7F52A]/40 transition-colors"
+                                title="Bypass email inbox link if parent has not received Yahoo/ISP verification email">
+                                ✓ Approve Login
+                              </button>`
+                        }
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
             </td>
             <td class="p-4">${docBadge}</td>
             <td class="p-4">${uniCell}</td>
@@ -730,7 +845,10 @@ document.addEventListener('DOMContentLoaded', () => {
         team,
         parentName,
         parentEmail,
+        portalEmails: [parentEmail],
+        additionalEmails: [],
         phone,
+        additionalPhones: [],
         assignedJerseyNumber: '',
         paymentStatus: 'unpaid',
         uniformSubmitted: false,
@@ -918,16 +1036,274 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  function buildInspectorSubtitle(player) {
+    const emailCount = 1 + (Array.isArray(player.additionalEmails) ? player.additionalEmails.length : 0);
+    const phoneCount = (player.phone ? 1 : 0) + (Array.isArray(player.additionalPhones) ? player.additionalPhones.length : 0);
+    return [
+      player.parentName || '—',
+      `${player.parentEmail || 'No email'}${emailCount > 1 ? ` (+${emailCount - 1} more)` : ''}`,
+      player.phone ? `${player.phone}${phoneCount > 1 ? ` (+${phoneCount - 1} more)` : ''}` : phoneCount > 0 ? `${phoneCount} phone(s)` : ''
+    ]
+      .filter(Boolean)
+      .join(' • ');
+  }
+
+  function renderInspectorExtraEmails() {
+    if (!inspectorExtraEmailsList) return;
+    if (draftExtraEmails.length === 0) {
+      inspectorExtraEmailsList.innerHTML = `<div class="text-[11px] text-slate-500 italic">No additional emails added yet.</div>`;
+      return;
+    }
+    inspectorExtraEmailsList.innerHTML = draftExtraEmails
+      .map((em, idx) => {
+        const clean = em.toLowerCase().trim();
+        const approved = rosterEmailsMap[clean]?.coachApproved === true;
+        return `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#151821] border border-slate-800">
+            <span class="text-[#67DDF2] font-semibold truncate">${escapeHtml(clean)}</span>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              ${
+                approved
+                  ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Approved</span>`
+                  : `<button type="button" data-inspector-approve-email="${escapeHtml(clean)}"
+                      class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#17243B] hover:bg-[#213354] text-[#B7F52A] border border-[#B7F52A]/40">
+                      ✓ Approve Login
+                    </button>`
+              }
+              <button type="button" data-remove-extra-email="${idx}"
+                class="px-1.5 py-0.5 rounded text-[10px] font-bold text-red-300 hover:bg-red-950" title="Remove email">
+                ✕
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderInspectorExtraPhones() {
+    if (!inspectorExtraPhonesList) return;
+    if (draftExtraPhones.length === 0) {
+      inspectorExtraPhonesList.innerHTML = `<div class="text-[11px] text-slate-500 italic">No additional phone numbers added yet.</div>`;
+      return;
+    }
+    inspectorExtraPhonesList.innerHTML = draftExtraPhones
+      .map(
+        (ph, idx) => `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#151821] border border-slate-800">
+            <div class="truncate">
+              ${ph.label ? `<span class="text-slate-400 font-bold uppercase text-[10px] mr-1.5">${escapeHtml(ph.label)}:</span>` : ''}
+              <span class="text-white font-semibold">${escapeHtml(ph.phone)}</span>
+            </div>
+            <button type="button" data-remove-extra-phone="${idx}"
+              class="px-1.5 py-0.5 rounded text-[10px] font-bold text-red-300 hover:bg-red-950 flex-shrink-0" title="Remove phone">
+              ✕
+            </button>
+          </div>
+        `
+      )
+      .join('');
+  }
+
+  function tryAppendDraftEmail() {
+    const raw = (inspectorNewEmailInput?.value || '').toLowerCase().trim();
+    if (!raw) return true;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
+      alert('Please enter a valid email address (e.g. parent@gmail.com).');
+      return false;
+    }
+    const primary = (inspectorParentEmailInput?.value || '').toLowerCase().trim();
+    if (raw !== primary && !draftExtraEmails.includes(raw)) {
+      draftExtraEmails.push(raw);
+    }
+    if (inspectorNewEmailInput) inspectorNewEmailInput.value = '';
+    renderInspectorExtraEmails();
+    return true;
+  }
+
+  function tryAppendDraftPhone() {
+    const phone = (inspectorNewPhoneInput?.value || '').trim();
+    const label = (inspectorNewPhoneLabel?.value || '').trim();
+    if (!phone) return true;
+    draftExtraPhones.push({ label: label || 'Alternate', phone });
+    if (inspectorNewPhoneInput) inspectorNewPhoneInput.value = '';
+    if (inspectorNewPhoneLabel) inspectorNewPhoneLabel.value = '';
+    renderInspectorExtraPhones();
+    return true;
+  }
+
+  inspectorAddEmailBtn?.addEventListener('click', () => {
+    tryAppendDraftEmail();
+  });
+
+  inspectorNewEmailInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      tryAppendDraftEmail();
+    }
+  });
+
+  inspectorExtraEmailsList?.addEventListener('click', async (e) => {
+    const approveBtn = e.target.closest('[data-inspector-approve-email]');
+    if (approveBtn) {
+      const targetEmail = (approveBtn.getAttribute('data-inspector-approve-email') || '').toLowerCase().trim();
+      if (!targetEmail) return;
+      approveBtn.disabled = true;
+      approveBtn.textContent = 'Approving...';
+      try {
+        await setDoc(
+          doc(db, 'roster_emails', targetEmail),
+          {
+            email: targetEmail,
+            active: true,
+            coachApproved: true,
+            approvedBy: currentAdminUser?.email || '',
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        alert('Could not approve login: ' + err.message);
+        renderInspectorExtraEmails();
+      }
+      return;
+    }
+
+    const remBtn = e.target.closest('[data-remove-extra-email]');
+    if (remBtn) {
+      const idx = Number(remBtn.getAttribute('data-remove-extra-email'));
+      if (!isNaN(idx)) {
+        draftExtraEmails.splice(idx, 1);
+        renderInspectorExtraEmails();
+      }
+    }
+  });
+
+  inspectorAddPhoneBtn?.addEventListener('click', () => {
+    tryAppendDraftPhone();
+  });
+
+  inspectorNewPhoneInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      tryAppendDraftPhone();
+    }
+  });
+
+  inspectorExtraPhonesList?.addEventListener('click', (e) => {
+    const remBtn = e.target.closest('[data-remove-extra-phone]');
+    if (!remBtn) return;
+    const idx = Number(remBtn.getAttribute('data-remove-extra-phone'));
+    if (!isNaN(idx)) {
+      draftExtraPhones.splice(idx, 1);
+      renderInspectorExtraPhones();
+    }
+  });
+
+  inspectorSaveContactsBtn?.addEventListener('click', async () => {
+    if (!inspectedPlayer) return;
+
+    // Auto-capture any typed email or phone still sitting in the "new" input fields
+    if (!tryAppendDraftEmail()) return;
+    if (!tryAppendDraftPhone()) return;
+
+    const parentName = (inspectorParentNameInput?.value || '').trim();
+    const parentEmail = (inspectorParentEmailInput?.value || '').toLowerCase().trim();
+    const phone = (inspectorParentPhoneInput?.value || '').trim();
+
+    if (!parentEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parentEmail)) {
+      alert('A valid Primary Portal Email is required.');
+      inspectorParentEmailInput?.focus();
+      return;
+    }
+
+    const additionalEmails = draftExtraEmails
+      .map((em) => (em || '').toLowerCase().trim())
+      .filter((em, idx, arr) => em && em !== parentEmail && arr.indexOf(em) === idx);
+
+    const portalEmails = [parentEmail, ...additionalEmails];
+    const additionalPhones = draftExtraPhones
+      .map((ph) => ({
+        label: String(ph?.label || '').trim() || 'Alternate',
+        phone: String(ph?.phone || '').trim()
+      }))
+      .filter((ph) => ph.phone);
+
+    inspectorSaveContactsBtn.disabled = true;
+    const origLabel = inspectorSaveContactsBtn.textContent;
+    inspectorSaveContactsBtn.textContent = 'Saving...';
+
+    try {
+      await updateDoc(doc(db, 'players', inspectedPlayer.id), {
+        parentName,
+        parentEmail,
+        phone,
+        additionalEmails,
+        portalEmails,
+        additionalPhones,
+        updatedAt: serverTimestamp()
+      });
+
+      // Whitelist primary + all additional emails for Family Portal access
+      for (const em of portalEmails) {
+        await ensureRosterEmailWhitelisted(em);
+      }
+
+      inspectedPlayer.parentName = parentName;
+      inspectedPlayer.parentEmail = parentEmail;
+      inspectedPlayer.phone = phone;
+      inspectedPlayer.additionalEmails = additionalEmails;
+      inspectedPlayer.portalEmails = portalEmails;
+      inspectedPlayer.additionalPhones = additionalPhones;
+      draftExtraEmails = [...additionalEmails];
+      draftExtraPhones = [...additionalPhones];
+
+      inspectorParentInfo.textContent = buildInspectorSubtitle(inspectedPlayer);
+      renderInspectorExtraEmails();
+      renderInspectorExtraPhones();
+
+      if (inspectorContactsMsg) {
+        inspectorContactsMsg.textContent = `✓ Family contacts saved! ${portalEmails.length} portal email(s) active.`;
+        setTimeout(() => {
+          if (inspectorContactsMsg) inspectorContactsMsg.textContent = '';
+        }, 3500);
+      }
+    } catch (err) {
+      alert('Failed to save family contacts: ' + err.message);
+    } finally {
+      inspectorSaveContactsBtn.disabled = false;
+      inspectorSaveContactsBtn.textContent = origLabel;
+    }
+  });
+
   async function openPlayerInspector(playerId) {
     inspectedPlayer = rosterPlayers.find((p) => p.id === playerId);
     if (!inspectedPlayer) return;
 
     inspectorPlayerName.textContent = inspectedPlayer.playerName || 'Player';
-    inspectorParentInfo.textContent = `${inspectedPlayer.parentName || ''} • ${inspectedPlayer.parentEmail || ''} • ${inspectedPlayer.phone || ''}`;
+    inspectorParentInfo.textContent = buildInspectorSubtitle(inspectedPlayer);
     inspectorJerseyInput.value = inspectedPlayer.assignedJerseyNumber || '';
     inspectorTeamInput.value = inspectedPlayer.team || inspectedPlayer.division || 'Bad Hops 11U';
     inspectorPaymentSelect.value = inspectedPlayer.paymentStatus || 'unpaid';
     inspectorSaveMsg.textContent = '';
+
+    if (inspectorParentNameInput) inspectorParentNameInput.value = inspectedPlayer.parentName || '';
+    if (inspectorParentEmailInput) inspectorParentEmailInput.value = inspectedPlayer.parentEmail || '';
+    if (inspectorParentPhoneInput) inspectorParentPhoneInput.value = inspectedPlayer.phone || '';
+    if (inspectorNewEmailInput) inspectorNewEmailInput.value = '';
+    if (inspectorNewPhoneLabel) inspectorNewPhoneLabel.value = '';
+    if (inspectorNewPhoneInput) inspectorNewPhoneInput.value = '';
+    if (inspectorContactsMsg) inspectorContactsMsg.textContent = '';
+
+    draftExtraEmails = Array.isArray(inspectedPlayer.additionalEmails)
+      ? [...inspectedPlayer.additionalEmails]
+      : [];
+    draftExtraPhones = Array.isArray(inspectedPlayer.additionalPhones)
+      ? inspectedPlayer.additionalPhones.map((ph) => ({ label: ph.label || '', phone: ph.phone || '' }))
+      : [];
+
+    renderInspectorExtraEmails();
+    renderInspectorExtraPhones();
     renderInspectorAvatar();
 
     const u = inspectedPlayer.uniformOrder || {};

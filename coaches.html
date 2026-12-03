@@ -158,6 +158,10 @@
             class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#B7F52A] border border-[#B7F52A]/40 shadow-[0_0_12px_rgba(183,245,42,0.2)]">
             ⚾ Team Roster &amp; Emergency Cards
           </button>
+          <button type="button" id="tab-btn-coach-schedule"
+            class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
+            📅 Team Scheduler
+          </button>
           <button type="button" id="tab-btn-coach-binder"
             class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
             📋 Field Binder (Permits &amp; COI)
@@ -172,6 +176,10 @@
           </button>
         </div>
         <div class="flex items-center space-x-2 text-xs">
+          <a href="calendar" target="_blank"
+            class="px-3 py-1.5 rounded-xl bg-[#151821] hover:bg-[#17243B] text-slate-300 hover:text-[#B7F52A] border border-slate-800 font-bold">
+            Public Calendar &nearr;
+          </a>
           <a href="documents" target="_blank"
             class="px-3 py-1.5 rounded-xl bg-[#151821] hover:bg-[#17243B] text-slate-300 hover:text-[#67DDF2] border border-slate-800 font-bold">
             Public Docs &nearr;
@@ -696,6 +704,23 @@
         </div>
 
       </div> <!-- End #view-coach-roster -->
+
+      <!-- ========================================== -->
+      <!-- VIEW 3B: COACHES TEAM SCHEDULER & CALENDAR -->
+      <!-- ========================================== -->
+      <div id="view-coach-schedule" class="hidden space-y-6">
+        <div class="bg-[#111317] border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span class="text-[11px] font-black uppercase tracking-widest text-[#B7F52A]">Practices, Games &amp; Tournaments</span>
+            <h2 class="font-heading text-xl font-black text-white uppercase tracking-wider">Team Scheduler &amp; Calendar</h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Post practices, cage sessions, games, and team meetings directly to your rostered families' <code class="text-[#67DDF2]">portal.html</code> calendar. Click any date or <strong>+ Schedule Event</strong> to add single or weekly-repeating dates.
+            </p>
+          </div>
+        </div>
+
+        <div id="coach-calendar-mount"></div>
+      </div> <!-- End #view-coach-schedule -->
 
       <!-- ========================================== -->
       <!-- VIEW 4: COACHES FIELD BINDER               -->

@@ -14,6 +14,7 @@ import {
   deleteDoc,
   query,
   where,
+  onSnapshot,
   serverTimestamp,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -35,6 +36,12 @@ import {
   getAgreementBodyHtml,
   openPrintableWaiverWindow
 } from './packet-templates.js';
+
+import {
+  createCalendarWidget,
+  toLocalIsoDate,
+  formatTime12h
+} from './calendar-shared.js';
 
 // Views
 const authView = document.getElementById('portal-auth-view');
@@ -82,6 +89,8 @@ const playerParentLine = document.getElementById('player-parent-line');
 const playerProgressCount = document.getElementById('player-progress-count');
 const playerDobDisplay = document.getElementById('player-dob-display');
 const playerUniformStatus = document.getElementById('player-uniform-status');
+const playerNextEventDisplay = document.getElementById('player-next-event-display');
+const portalCalendarMount = document.getElementById('portal-calendar-mount');
 const paymentStatusBadge = document.getElementById('payment-status-badge');
 const paymentActionsArea = document.getElementById('payment-actions-area');
 
@@ -139,6 +148,11 @@ let activePlayer = null;
 let playerDocsMap = {}; // slotKey -> docData
 let customDocs = [];
 let rosterOrgDocs = [];
+let portalTeamEvents = [];
+let portalPublicEvents = [];
+let unsubPortalTeamEvents = null;
+let unsubPortalPublicEvents = null;
+let portalCalendarWidget = null;
 let paymentSettings = { cloverPaymentUrl: '', showVenmo: true, venmoHandle: '@Natomas_Sports' };
 let activeEsignSlotKey = null;
 let canvasHasStrokes = false;
@@ -322,9 +336,90 @@ function formatDate(ts) {
 // ==========================================
 // AUTH STATE & PORTAL BOOTSTRAP
 // ==========================================
+function stopPortalScheduleSubscriptions() {
+  if (unsubPortalTeamEvents) {
+    unsubPortalTeamEvents();
+    unsubPortalTeamEvents = null;
+  }
+  if (unsubPortalPublicEvents) {
+    unsubPortalPublicEvents();
+    unsubPortalPublicEvents = null;
+  }
+}
+
+function eventMatchesActivePlayer(ev) {
+  if (!ev) return false;
+  if (ev.visibility === 'public') return true;
+  const playerTeam = activePlayer?.team || activePlayer?.division || 'Bad Hops 11U';
+  if (!ev.team || ev.team === 'All NSA' || ev.team === 'All NSA Teams' || ev.team === playerTeam) return true;
+  if (
+    playerTeam.includes('11U') &&
+    ['Bad Hops 11U', 'Bad Hops 11U Travel Baseball'].includes(ev.team)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function refreshPortalCalendarAndNextBanner() {
+  const map = new Map();
+  portalPublicEvents.forEach((e) => map.set(e.id, e));
+  portalTeamEvents.forEach((e) => {
+    if (eventMatchesActivePlayer(e)) map.set(e.id, e);
+  });
+
+  const combined = Array.from(map.values()).sort((a, b) =>
+    `${a.date || ''}T${a.startTime || '00:00'}`.localeCompare(`${b.date || ''}T${b.startTime || '00:00'}`)
+  );
+
+  if (portalCalendarMount && !portalCalendarWidget) {
+    portalCalendarWidget = createCalendarWidget(portalCalendarMount, {
+      role: 'parent',
+      defaultView: 'month',
+      canManage: false
+    });
+  }
+  portalCalendarWidget?.setEvents(combined);
+
+  if (playerNextEventDisplay) {
+    const todayIso = toLocalIsoDate(new Date());
+    const nextEv = combined.find((e) => (e.date || '') >= todayIso);
+    if (nextEv) {
+      const [y, m, d] = String(nextEv.date).split('-').map(Number);
+      const dt = new Date(y, (m || 1) - 1, d || 1);
+      const shortDate = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      const shortTime = nextEv.startTime ? ` • ${formatTime12h(nextEv.startTime)}` : '';
+      playerNextEventDisplay.textContent = `${shortDate}${shortTime} — ${nextEv.title}`;
+    } else {
+      playerNextEventDisplay.textContent = 'View Team Calendar ↓';
+    }
+  }
+}
+
+function startPortalScheduleSubscriptions() {
+  stopPortalScheduleSubscriptions();
+  unsubPortalTeamEvents = onSnapshot(
+    query(collection(db, 'schedule_events'), where('visibility', '==', 'team')),
+    (snap) => {
+      portalTeamEvents = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      refreshPortalCalendarAndNextBanner();
+    },
+    (err) => console.warn('Portal team schedule error:', err)
+  );
+  unsubPortalPublicEvents = onSnapshot(
+    query(collection(db, 'schedule_events'), where('visibility', '==', 'public')),
+    (snap) => {
+      portalPublicEvents = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      refreshPortalCalendarAndNextBanner();
+    },
+    (err) => console.warn('Portal public schedule error:', err)
+  );
+}
+
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
   if (!user) {
+    stopPortalScheduleSubscriptions();
     authView.classList.remove('hidden');
     verifyView?.classList.add('hidden');
     unlistedView.classList.add('hidden');
@@ -370,11 +465,16 @@ async function bootstrapAuthenticatedUser(user) {
     adminHeaderLink.classList.add('hidden');
   }
 
-  // Query players linked to this parent email
+  // Query players linked to this parent email (primary parentEmail OR portalEmails array)
   try {
-    const q = query(collection(db, 'players'), where('parentEmail', '==', normalizedEmail));
-    const snap = await getDocs(q);
-    linkedPlayers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const [primarySnap, multiSnap] = await Promise.all([
+      getDocs(query(collection(db, 'players'), where('parentEmail', '==', normalizedEmail))),
+      getDocs(query(collection(db, 'players'), where('portalEmails', 'array-contains', normalizedEmail)))
+    ]);
+    const mergedMap = new Map();
+    primarySnap.docs.forEach((d) => mergedMap.set(d.id, { id: d.id, ...d.data() }));
+    multiSnap.docs.forEach((d) => mergedMap.set(d.id, { id: d.id, ...d.data() }));
+    linkedPlayers = Array.from(mergedMap.values());
 
     // Only Association Admins can preview all rostered family profiles when no personal child is linked
     if (linkedPlayers.length === 0 && staffProfile.isOrgAdmin) {
@@ -413,6 +513,7 @@ async function bootstrapAuthenticatedUser(user) {
 
   // Load Payment Settings & Roster Documents in parallel
   await Promise.all([loadPaymentSettings(), loadRosterDocuments()]);
+  startPortalScheduleSubscriptions();
 
   authView.classList.add('hidden');
   unlistedView.classList.add('hidden');
@@ -537,6 +638,7 @@ async function selectActivePlayer(playerId) {
   renderSiblingSwitcher();
   await loadPlayerDocuments(activePlayer.id);
   renderPlayerHeaderAndPayment();
+  refreshPortalCalendarAndNextBanner();
   populateUniformForm();
   renderChecklist();
   renderCustomDocs();
@@ -720,7 +822,13 @@ function renderPlayerHeaderAndPayment() {
     ? `Jersey #${activePlayer.assignedJerseyNumber}`
     : 'Jersey # TBD';
   playerDisplayName.textContent = activePlayer.playerName || 'Athlete';
-  playerParentLine.textContent = `Parent / Guardian: ${activePlayer.parentName || ''} • ${activePlayer.parentEmail || ''}`;
+  const allEmails = [
+    activePlayer.parentEmail,
+    ...(Array.isArray(activePlayer.additionalEmails) ? activePlayer.additionalEmails : [])
+  ]
+    .map((em) => (em || '').trim())
+    .filter((em, idx, arr) => em && arr.indexOf(em) === idx);
+  playerParentLine.textContent = `Parent / Guardian: ${activePlayer.parentName || ''}${allEmails.length ? ` • ${allEmails.join(', ')}` : ''}`;
   playerDobDisplay.textContent = activePlayer.dob || '—';
 
   const summary = computeProgressSummary();

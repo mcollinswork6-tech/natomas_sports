@@ -132,6 +132,10 @@
             class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#F02AA8] border border-[#F02AA8]/40 shadow-[0_0_12px_rgba(240,42,168,0.2)]">
             🛡️ Active Roster, Uniforms &amp; Docs
           </button>
+          <button type="button" id="tab-btn-schedule"
+            class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
+            📅 Org &amp; Team Scheduler
+          </button>
           <button type="button" id="tab-btn-vault"
             class="px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800">
             📁 Organization Document Vault
@@ -149,6 +153,10 @@
           <a href="portal" target="_blank"
             class="px-3 py-1.5 rounded-xl bg-[#151821] hover:bg-[#17243B] text-[#67DDF2] border border-slate-800 font-bold">
             Player Portal &nearr;
+          </a>
+          <a href="calendar" target="_blank"
+            class="px-3 py-1.5 rounded-xl bg-[#151821] hover:bg-[#17243B] text-slate-300 hover:text-[#B7F52A] border border-slate-800 font-bold">
+            Public Calendar &nearr;
           </a>
           <a href="documents" target="_blank"
             class="px-3 py-1.5 rounded-xl bg-[#151821] hover:bg-[#17243B] text-slate-300 hover:text-[#67DDF2] border border-slate-800 font-bold">
@@ -237,6 +245,23 @@
           </div>
         </div>
       </div> <!-- End #view-roster -->
+
+      <!-- ========================================== -->
+      <!-- VIEW 1B: ORG & TEAM SCHEDULER / CALENDAR   -->
+      <!-- ========================================== -->
+      <div id="view-schedule" class="hidden space-y-6">
+        <div class="bg-[#111317] border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span class="text-[11px] font-black uppercase tracking-widest text-[#B7F52A]">Master Association Calendar</span>
+            <h2 class="font-heading text-xl font-black text-white uppercase tracking-wider">Org &amp; Team Scheduler</h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Schedule <strong class="text-white">🔒 Team-Only</strong> practices, games, and meetings (visible in <code class="text-[#B7F52A]">portal.html</code> &amp; <code class="text-[#67DDF2]">coaches.html</code>) or <strong class="text-white">🌐 Public</strong> events (also published on <code class="text-[#67DDF2]">calendar.html</code>). Click any calendar day or <strong>+ Schedule Event</strong> to add single or weekly-repeating dates.
+            </p>
+          </div>
+        </div>
+
+        <div id="admin-calendar-mount"></div>
+      </div> <!-- End #view-schedule -->
 
       <!-- ========================================== -->
       <!-- VIEW 2: 4-TIER ORGANIZATION DOCUMENT VAULT -->
@@ -533,6 +558,74 @@
           </button>
         </div>
         <div id="inspector-save-msg" class="sm:col-span-4 text-[11px] font-bold text-[#B7F52A]"></div>
+      </div>
+
+      <!-- Family Contacts, Additional Emails (Portal Access) & Phone Numbers -->
+      <div class="p-4 sm:p-5 rounded-2xl bg-[#151821] border border-slate-800 space-y-4 text-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+          <div>
+            <h4 class="font-heading text-xs font-black uppercase tracking-wider text-[#67DDF2]">Family Contacts &amp; Portal Login Access</h4>
+            <p class="text-[11px] text-slate-400 mt-0.5">Update primary parent details or add extra parent/guardian emails (automatically unlocks <code class="text-[#B7F52A]">portal.html</code>) and phone numbers (synced to Dugout Emergency Cards).</p>
+          </div>
+          <button type="button" id="inspector-save-contacts-btn"
+            class="px-4 py-2 rounded-xl bg-[#B7F52A] hover:bg-[#a6e31e] text-[#111317] font-black uppercase tracking-wider whitespace-nowrap flex-shrink-0">
+            Save Contacts
+          </button>
+        </div>
+
+        <!-- Primary Contact Fields -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="inspector-parent-name-input" class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Primary Parent / Guardian</label>
+            <input type="text" id="inspector-parent-name-input" placeholder="Parent Full Name"
+              class="w-full px-3 py-2 rounded-xl bg-[#17243B] border border-slate-700 text-white">
+          </div>
+          <div>
+            <label for="inspector-parent-email-input" class="block text-[10px] font-bold text-[#67DDF2] uppercase mb-1">Primary Portal Email *</label>
+            <input type="email" id="inspector-parent-email-input" placeholder="parent@email.com"
+              class="w-full px-3 py-2 rounded-xl bg-[#17243B] border border-slate-700 text-white">
+          </div>
+          <div>
+            <label for="inspector-parent-phone-input" class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Primary Phone</label>
+            <input type="text" id="inspector-parent-phone-input" placeholder="(916) 555-0123"
+              class="w-full px-3 py-2 rounded-xl bg-[#17243B] border border-slate-700 text-white">
+          </div>
+        </div>
+
+        <!-- Additional Emails & Phones Two-Column Subgrid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          <!-- Additional Portal Emails -->
+          <div class="p-3.5 rounded-xl bg-[#111317] border border-slate-800 space-y-2.5">
+            <div class="text-[10px] font-black uppercase tracking-wider text-[#B7F52A]">Additional Portal Login Emails</div>
+            <div id="inspector-extra-emails-list" class="space-y-1.5"></div>
+            <div class="flex items-center gap-2 pt-1">
+              <input type="email" id="inspector-new-email-input" placeholder="second.parent@email.com"
+                class="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-[#17243B] border border-slate-700 text-white placeholder-slate-500 text-xs">
+              <button type="button" id="inspector-add-email-btn"
+                class="px-3 py-1.5 rounded-lg bg-[#17243B] hover:bg-[#213354] border border-[#67DDF2]/40 text-[#67DDF2] font-black uppercase text-[11px] whitespace-nowrap">
+                + Add Email
+              </button>
+            </div>
+          </div>
+
+          <!-- Additional Phone Numbers -->
+          <div class="p-3.5 rounded-xl bg-[#111317] border border-slate-800 space-y-2.5">
+            <div class="text-[10px] font-black uppercase tracking-wider text-[#67DDF2]">Additional Phone Numbers</div>
+            <div id="inspector-extra-phones-list" class="space-y-1.5"></div>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+              <input type="text" id="inspector-new-phone-label" placeholder="Label (e.g. Dad Cell)"
+                class="sm:w-28 px-2.5 py-1.5 rounded-lg bg-[#17243B] border border-slate-700 text-white placeholder-slate-500 text-xs">
+              <input type="text" id="inspector-new-phone-input" placeholder="(916) 555-0199"
+                class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#17243B] border border-slate-700 text-white placeholder-slate-500 text-xs">
+              <button type="button" id="inspector-add-phone-btn"
+                class="px-3 py-1.5 rounded-lg bg-[#17243B] hover:bg-[#213354] border border-[#67DDF2]/40 text-[#67DDF2] font-black uppercase text-[11px] whitespace-nowrap">
+                + Add Phone
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="inspector-contacts-msg" class="text-[11px] font-bold text-[#B7F52A]"></div>
       </div>
 
       <!-- Submitted Uniform Order Summary -->

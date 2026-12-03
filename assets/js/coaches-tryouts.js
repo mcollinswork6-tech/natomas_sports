@@ -1120,11 +1120,13 @@ Natomas Sport Association`
       viewRegistrations.classList.remove('hidden');
       viewEvaluations.classList.add('hidden');
       document.getElementById('view-coach-roster')?.classList.add('hidden');
+      document.getElementById('view-coach-schedule')?.classList.add('hidden');
       document.getElementById('view-coach-binder')?.classList.add('hidden');
 
       tabBtnRegistrations.className = 'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#67DDF2] border border-[#67DDF2]/40 shadow-[0_0_12px_rgba(103,221,242,0.2)]';
       tabBtnEvaluations.className = inactiveTabClass;
       if (document.getElementById('tab-btn-coach-roster')) document.getElementById('tab-btn-coach-roster').className = inactiveTabClass;
+      if (document.getElementById('tab-btn-coach-schedule')) document.getElementById('tab-btn-coach-schedule').className = inactiveTabClass;
       if (document.getElementById('tab-btn-coach-binder')) document.getElementById('tab-btn-coach-binder').className = inactiveTabClass;
     });
 
@@ -1132,11 +1134,13 @@ Natomas Sport Association`
       viewRegistrations.classList.add('hidden');
       viewEvaluations.classList.remove('hidden');
       document.getElementById('view-coach-roster')?.classList.add('hidden');
+      document.getElementById('view-coach-schedule')?.classList.add('hidden');
       document.getElementById('view-coach-binder')?.classList.add('hidden');
 
       tabBtnEvaluations.className = 'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#B7F52A] border border-[#B7F52A]/40 shadow-[0_0_12px_rgba(183,245,42,0.2)]';
       tabBtnRegistrations.className = inactiveTabClass;
       if (document.getElementById('tab-btn-coach-roster')) document.getElementById('tab-btn-coach-roster').className = inactiveTabClass;
+      if (document.getElementById('tab-btn-coach-schedule')) document.getElementById('tab-btn-coach-schedule').className = inactiveTabClass;
       if (document.getElementById('tab-btn-coach-binder')) document.getElementById('tab-btn-coach-binder').className = inactiveTabClass;
 
       if (!evaluationRoster.length) {

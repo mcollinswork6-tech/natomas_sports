@@ -77,8 +77,10 @@ service firebase.storage {
 
     function isParentOfPlayer(playerId) {
       return hasVerifiedOrApprovedParentEmail() &&
-             firestore.exists(/databases/(default)/documents/players/$(playerId)) &&
-             firestore.get(/databases/(default)/documents/players/$(playerId)).data.parentEmail == request.auth.token.email.lower();
+             firestore.exists(/databases/(default)/documents/players/$(playerId)) && (
+               firestore.get(/databases/(default)/documents/players/$(playerId)).data.get('parentEmail', '') == request.auth.token.email.lower() ||
+               request.auth.token.email.lower() in firestore.get(/databases/(default)/documents/players/$(playerId)).data.get('portalEmails', [])
+             );
     }
 
     function isAllowedUpload() {
