@@ -3,7 +3,7 @@ import {
   db,
   auth,
   storage,
-  isAuthorizedStaff,
+  getStaffProfile,
   collection,
   addDoc,
   getDocs,
@@ -62,6 +62,8 @@ const googleBtn = document.getElementById('portal-google-btn');
 
 const unlistedEmailEl = document.getElementById('unlisted-email');
 const staffShortcutBox = document.getElementById('staff-shortcut-box');
+const staffShortcutLabel = document.getElementById('staff-shortcut-label');
+const staffShortcutLink = document.getElementById('staff-shortcut-link');
 const unlistedSignoutBtn = document.getElementById('unlisted-signout-btn');
 const signoutBtn = document.getElementById('portal-signout-btn');
 const userEmailHeader = document.getElementById('portal-user-email');
@@ -70,6 +72,9 @@ const adminHeaderLink = document.getElementById('portal-admin-link');
 // Dashboard Elements
 const siblingBar = document.getElementById('sibling-switcher-bar');
 const siblingBtnsEl = document.getElementById('sibling-buttons');
+const portalPlayerAvatar = document.getElementById('portal-player-avatar');
+const portalPhotoInput = document.getElementById('portal-photo-input');
+const portalPhotoBtnLabel = document.getElementById('portal-photo-btn-label');
 const playerTeamBadge = document.getElementById('player-team-badge');
 const playerJerseyBadge = document.getElementById('player-jersey-badge');
 const playerDisplayName = document.getElementById('player-display-name');
@@ -350,9 +355,16 @@ async function bootstrapAuthenticatedUser(user) {
   verifyView?.classList.add('hidden');
 
   userEmailHeader.textContent = user.email || '';
-  isStaffUser = await isAuthorizedStaff(user);
+  const staffProfile = await getStaffProfile(user);
+  isStaffUser = staffProfile.authorized;
 
-  if (isStaffUser) {
+  if (staffProfile.isOrgAdmin) {
+    adminHeaderLink.href = 'admin';
+    adminHeaderLink.innerHTML = '🛡️ Admin Portal &rarr;';
+    adminHeaderLink.classList.remove('hidden');
+  } else if (staffProfile.isCoach) {
+    adminHeaderLink.href = 'coaches';
+    adminHeaderLink.innerHTML = '⚾ Coaches Portal &rarr;';
     adminHeaderLink.classList.remove('hidden');
   } else {
     adminHeaderLink.classList.add('hidden');
@@ -364,8 +376,8 @@ async function bootstrapAuthenticatedUser(user) {
     const snap = await getDocs(q);
     linkedPlayers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-    // If staff member has no personal child under their email, allow previewing rostered players
-    if (linkedPlayers.length === 0 && isStaffUser) {
+    // Only Association Admins can preview all rostered family profiles when no personal child is linked
+    if (linkedPlayers.length === 0 && staffProfile.isOrgAdmin) {
       const allSnap = await getDocs(collection(db, 'players'));
       linkedPlayers = allSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     }
@@ -378,7 +390,19 @@ async function bootstrapAuthenticatedUser(user) {
     authView.classList.add('hidden');
     dashboardView.classList.add('hidden');
     unlistedEmailEl.textContent = user.email || '';
-    if (isStaffUser) {
+    if (staffProfile.isOrgAdmin) {
+      if (staffShortcutLabel) staffShortcutLabel.textContent = 'Association Admin Account Detected';
+      if (staffShortcutLink) {
+        staffShortcutLink.href = 'admin';
+        staffShortcutLink.innerHTML = '🛡️ Open Association Admin Portal &rarr;';
+      }
+      staffShortcutBox.classList.remove('hidden');
+    } else if (staffProfile.isCoach) {
+      if (staffShortcutLabel) staffShortcutLabel.textContent = 'Coach Account Detected';
+      if (staffShortcutLink) {
+        staffShortcutLink.href = 'coaches';
+        staffShortcutLink.innerHTML = '⚾ Open Coaches &amp; Field Portal &rarr;';
+      }
       staffShortcutBox.classList.remove('hidden');
     } else {
       staffShortcutBox.classList.add('hidden');
@@ -585,8 +609,112 @@ async function syncPlayerDocSummary() {
   }
 }
 
+const avatarUrlCache = {};
+
+function getInitials(name = '') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '⚾';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+async function compressPlayerPhoto(file) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const size = 600;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const minSide = Math.min(img.width, img.height);
+      const sx = (img.width - minSide) / 2;
+      const sy = (img.height - minSide) / 2;
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+      canvas.toBlob(
+        (blob) => resolve(blob || file),
+        'image/jpeg',
+        0.86
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
+async function renderPortalPlayerAvatar() {
+  if (!portalPlayerAvatar || !activePlayer) return;
+  const initials = getInitials(activePlayer.playerName);
+  const path = activePlayer.photoStoragePath;
+
+  if (!path) {
+    portalPlayerAvatar.innerHTML = escapeHtml(initials);
+    if (portalPhotoBtnLabel) portalPhotoBtnLabel.textContent = '📷 Add Photo';
+    return;
+  }
+
+  if (portalPhotoBtnLabel) portalPhotoBtnLabel.textContent = '📷 Change Photo';
+  try {
+    const url = avatarUrlCache[path] || (await getDownloadURL(ref(storage, path)));
+    avatarUrlCache[path] = url;
+    portalPlayerAvatar.innerHTML = `<img src="${escapeHtml(url)}" alt="${escapeHtml(activePlayer.playerName)}" class="w-full h-full object-cover">`;
+  } catch (_) {
+    portalPlayerAvatar.innerHTML = escapeHtml(initials);
+  }
+}
+
+portalPhotoInput?.addEventListener('change', async () => {
+  const file = portalPhotoInput.files?.[0];
+  if (!file || !activePlayer) return;
+  if (!file.type.startsWith('image/')) {
+    alert('Please select an image file (JPG, PNG, HEIC, WEBP).');
+    portalPhotoInput.value = '';
+    return;
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    alert('Image exceeds 15 MB limit.');
+    portalPhotoInput.value = '';
+    return;
+  }
+
+  if (portalPhotoBtnLabel) portalPhotoBtnLabel.textContent = 'Uploading...';
+  try {
+    const processed = await compressPlayerPhoto(file);
+    const contentType = processed.type || 'image/jpeg';
+    const ext = contentType.includes('png') ? 'png' : 'jpg';
+    const newPath = `player_documents/${activePlayer.id}/avatar_${Date.now()}.${ext}`;
+    await uploadBytes(ref(storage, newPath), processed, { contentType });
+
+    const oldPath = activePlayer.photoStoragePath;
+    await updateDoc(doc(db, 'players', activePlayer.id), {
+      photoStoragePath: newPath,
+      updatedAt: serverTimestamp()
+    });
+
+    if (oldPath && oldPath !== newPath) {
+      try {
+        await deleteObject(ref(storage, oldPath));
+      } catch (_) {}
+    }
+
+    activePlayer.photoStoragePath = newPath;
+    portalPhotoInput.value = '';
+    await renderPortalPlayerAvatar();
+  } catch (err) {
+    console.error('Photo upload error:', err);
+    alert('Could not upload photo: ' + err.message);
+    if (portalPhotoBtnLabel) portalPhotoBtnLabel.textContent = activePlayer.photoStoragePath ? '📷 Change Photo' : '📷 Add Photo';
+  }
+});
+
 function renderPlayerHeaderAndPayment() {
   if (!activePlayer) return;
+  renderPortalPlayerAvatar();
   playerTeamBadge.textContent = activePlayer.team || activePlayer.division || 'Bad Hops 11U';
   playerJerseyBadge.textContent = activePlayer.assignedJerseyNumber
     ? `Jersey #${activePlayer.assignedJerseyNumber}`

@@ -1,9 +1,18 @@
-// Admin Active Roster, Player Documents Review, Uniform Export, Clover Settings & 3-Tier Document Vault Controller
+// Association Admin Portal: Auth, Active Roster, Player Documents Review, Uniform Export, Clover Settings, 4-Tier Vault & Staff Access Manager
 import {
   auth,
   db,
   storage,
-  isAuthorizedStaff,
+  ORG_ADMIN_EMAILS,
+  DEFAULT_COACH_EMAILS,
+  getStaffProfile,
+  signInWithEmailAndPassword,
+  sendEmailVerification,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  signOut,
   onAuthStateChanged,
   collection,
   addDoc,
@@ -30,20 +39,38 @@ import {
 } from './packet-templates.js';
 
 document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.current-year').forEach((el) => {
+    el.textContent = new Date().getFullYear();
+  });
+
+  // Auth & Top-Level Views
+  const authView = document.getElementById('auth-view');
+  const dashboardView = document.getElementById('dashboard-view');
+  const loginForm = document.getElementById('login-form');
+  const emailInput = document.getElementById('admin-email');
+  const passwordInput = document.getElementById('admin-password');
+  const loginBtn = document.getElementById('login-btn');
+  const googleLoginBtn = document.getElementById('google-login-btn');
+  const loginError = document.getElementById('login-error');
+  const signoutBtn = document.getElementById('signout-btn');
+  const userDisplayEmail = document.getElementById('user-display-email');
+
   // Tabs & Views
-  const tabBtnRegistrations = document.getElementById('tab-btn-registrations');
-  const tabBtnEvaluations = document.getElementById('tab-btn-evaluations');
   const tabBtnRoster = document.getElementById('tab-btn-roster');
   const tabBtnVault = document.getElementById('tab-btn-vault');
+  const tabBtnStaff = document.getElementById('tab-btn-staff');
 
-  const viewRegistrations = document.getElementById('view-registrations');
-  const viewEvaluations = document.getElementById('view-evaluations');
   const viewRoster = document.getElementById('view-roster');
   const viewVault = document.getElementById('view-vault');
+  const viewStaff = document.getElementById('view-staff');
 
-  // Tryout Modal Promote Button
-  const promoteRosterBtn = document.getElementById('modal-promote-roster-btn');
-  const modalDocIdEl = document.getElementById('modal-doc-id');
+  // Staff Access Manager Elements
+  const staffAddForm = document.getElementById('staff-add-form');
+  const staffNameInput = document.getElementById('staff-name-input');
+  const staffEmailInput = document.getElementById('staff-email-input');
+  const staffRoleSelect = document.getElementById('staff-role-select');
+  const staffTeamInput = document.getElementById('staff-team-input');
+  const staffDirectoryTbody = document.getElementById('staff-directory-tbody');
 
   // Roster View Elements
   const rosterStatTotal = document.getElementById('roster-stat-total');
@@ -64,6 +91,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // Roster Inspector Modal
   const inspectorModal = document.getElementById('roster-inspector-modal');
   const inspectorClose = document.getElementById('roster-inspector-close');
+  const inspectorPlayerAvatar = document.getElementById('inspector-player-avatar');
+  const inspectorPhotoInput = document.getElementById('inspector-photo-input');
+  const inspectorPhotoBtnLabel = document.getElementById('inspector-photo-btn-label');
   const inspectorPlayerName = document.getElementById('inspector-player-name');
   const inspectorParentInfo = document.getElementById('inspector-parent-info');
   const inspectorJerseyInput = document.getElementById('inspector-jersey-input');
@@ -113,7 +143,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let unsubRoster = null;
   let unsubRosterEmails = null;
   let unsubVault = null;
+  let unsubStaff = null;
   let vaultDocs = [];
+  let customStaffDocs = [];
   let activeVaultFilter = 'all';
   let inspectedPlayer = null;
   let inspectedDocsMap = {};
@@ -123,8 +155,8 @@ document.addEventListener('DOMContentLoaded', () => {
     'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#111317] text-slate-400 hover:text-white border border-slate-800';
 
   function switchMainTab(target) {
-    [viewRegistrations, viewEvaluations, viewRoster, viewVault].forEach((v) => v?.classList.add('hidden'));
-    [tabBtnRegistrations, tabBtnEvaluations, tabBtnRoster, tabBtnVault].forEach((b) => {
+    [viewRoster, viewVault, viewStaff].forEach((v) => v?.classList.add('hidden'));
+    [tabBtnRoster, tabBtnVault, tabBtnStaff].forEach((b) => {
       if (b) b.className = inactiveTabClass;
     });
 
@@ -140,14 +172,76 @@ document.addEventListener('DOMContentLoaded', () => {
         tabBtnVault.className =
           'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#67DDF2] border border-[#67DDF2]/40 shadow-[0_0_12px_rgba(103,221,242,0.2)]';
       }
+    } else if (target === 'staff') {
+      viewStaff?.classList.remove('hidden');
+      if (tabBtnStaff) {
+        tabBtnStaff.className =
+          'px-5 py-2.5 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all bg-[#17243B] text-[#B7F52A] border border-[#B7F52A]/40 shadow-[0_0_12px_rgba(183,245,42,0.2)]';
+      }
     }
   }
 
   tabBtnRoster?.addEventListener('click', () => switchMainTab('roster'));
   tabBtnVault?.addEventListener('click', () => switchMainTab('vault'));
+  tabBtnStaff?.addEventListener('click', () => switchMainTab('staff'));
 
-  // Auth Listener for Roster & Vault Live Subscriptions
-  onAuthStateChanged(auth, async (user) => {
+  function showAuthError(htmlMessage, isAmber = false) {
+    if (!loginError) return;
+    loginError.className = isAmber
+      ? 'p-3.5 rounded-xl bg-amber-950/80 border border-amber-500/50 text-amber-200 text-xs font-semibold'
+      : 'p-3.5 rounded-xl bg-red-950/80 border border-red-500/50 text-red-200 text-xs font-semibold';
+    loginError.innerHTML = htmlMessage;
+    loginError.classList.remove('hidden');
+  }
+
+  getRedirectResult(auth).catch((err) => {
+    if (err?.code) showAuthError(escapeHtml(err.message));
+  });
+
+  loginForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    loginError?.classList.add('hidden');
+    const email = (emailInput?.value || '').trim();
+    const pass = passwordInput?.value || '';
+    if (!email || !pass) return;
+
+    if (loginBtn) {
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Signing in...';
+    }
+    try {
+      await signInWithEmailAndPassword(auth, email, pass);
+    } catch (err) {
+      let msg = 'Invalid email or password.';
+      if (err.code === 'auth/too-many-requests') msg = 'Too many login attempts. Please wait a moment and try again.';
+      showAuthError(escapeHtml(msg));
+    } finally {
+      if (loginBtn) {
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Sign In to Admin Portal';
+      }
+    }
+  });
+
+  googleLoginBtn?.addEventListener('click', async () => {
+    loginError?.classList.add('hidden');
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (err) {
+      if (err.code === 'auth/popup-blocked') {
+        await signInWithRedirect(auth, provider);
+      } else if (err.code !== 'auth/popup-closed-by-user') {
+        showAuthError(escapeHtml(err.message || 'Google Sign-In failed.'));
+      }
+    }
+  });
+
+  signoutBtn?.addEventListener('click', async () => {
+    await signOut(auth);
+  });
+
+  function stopAllAdminSubscriptions() {
     if (unsubRoster) {
       unsubRoster();
       unsubRoster = null;
@@ -160,17 +254,117 @@ document.addEventListener('DOMContentLoaded', () => {
       unsubVault();
       unsubVault = null;
     }
+    if (unsubStaff) {
+      unsubStaff();
+      unsubStaff = null;
+    }
+  }
 
-    if (!user || !(await isAuthorizedStaff(user))) {
+  // Auth Listener strictly enforcing Association Admin access
+  onAuthStateChanged(auth, async (user) => {
+    stopAllAdminSubscriptions();
+
+    if (!user) {
       currentAdminUser = null;
+      dashboardView?.classList.add('hidden');
+      authView?.classList.remove('hidden');
+      return;
+    }
+
+    if (!user.emailVerified) {
+      try {
+        await sendEmailVerification(user);
+      } catch (_) {}
+      const pendingEmail = user.email || '';
+      await signOut(auth);
+      dashboardView?.classList.add('hidden');
+      authView?.classList.remove('hidden');
+      showAuthError(
+        `Please verify your email inbox first! A verification link was sent to <strong>${escapeHtml(pendingEmail)}</strong>.`,
+        true
+      );
+      return;
+    }
+
+    const profile = await getStaffProfile(user);
+
+    if (!profile.isOrgAdmin) {
+      currentAdminUser = null;
+      dashboardView?.classList.add('hidden');
+      authView?.classList.remove('hidden');
+
+      if (profile.isCoach) {
+        showAuthError(
+          `Coach account (<strong>${escapeHtml(user.email || '')}</strong>) detected. Association Admin is restricted to board administrators.<div class="mt-2.5 flex items-center gap-2"><a href="coaches" class="inline-block px-3 py-1.5 rounded-lg bg-[#B7F52A] text-[#111317] font-black uppercase tracking-wider text-[11px]">Open Coaches &amp; Field Portal &rarr;</a></div>`,
+          true
+        );
+      } else {
+        await signOut(auth);
+        showAuthError(
+          `<strong>${escapeHtml(user.email || 'Account')}</strong> is not authorized for Association Administration.`
+        );
+      }
       return;
     }
 
     currentAdminUser = user;
+    loginError?.classList.add('hidden');
+    if (userDisplayEmail) userDisplayEmail.textContent = user.email || '';
+    authView?.classList.add('hidden');
+    dashboardView?.classList.remove('hidden');
+
     startRosterSubscription();
     startRosterEmailsSubscription();
     startVaultSubscription();
+    startStaffSubscription();
   });
+
+  const avatarUrlCache = {};
+
+  function getInitials(name = '') {
+    const parts = String(name).trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '⚾';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  async function compressPlayerPhoto(file) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        const size = 600;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.86);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+      img.src = objectUrl;
+    });
+  }
+
+  async function hydrateTableAvatars() {
+    const nodes = rosterTbody?.querySelectorAll('[data-avatar-path]') || [];
+    nodes.forEach(async (el) => {
+      const path = el.getAttribute('data-avatar-path');
+      if (!path) return;
+      try {
+        const url = avatarUrlCache[path] || (await getDownloadURL(ref(storage, path)));
+        avatarUrlCache[path] = url;
+        el.innerHTML = `<img src="${escapeHtml(url)}" alt="Player" class="w-full h-full object-cover">`;
+      } catch (_) {}
+    });
+  }
 
   function formatBytes(bytes) {
     if (!bytes || isNaN(bytes)) return '';
@@ -221,11 +415,15 @@ document.addEventListener('DOMContentLoaded', () => {
       return { alreadyExists: true, playerName: reg.playerName, parentEmail: normalizedEmail };
     }
 
+    const normalizedTeam = (reg.division || '').includes('11U')
+      ? 'Bad Hops 11U'
+      : reg.division || 'Bad Hops 11U';
+
     await addDoc(collection(db, 'players'), {
       playerName: reg.playerName || '',
       dob: reg.dob || '',
       division: reg.division || 'Bad Hops 11U',
-      team: reg.division || 'Bad Hops 11U',
+      team: normalizedTeam,
       positions: reg.positions || '',
       batsThrows: reg.batsThrows || '',
       parentName: reg.parentName || '',
@@ -250,56 +448,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return { alreadyExists: false, playerName: reg.playerName, parentEmail: normalizedEmail };
   }
 
-  // A) Promote button inside Tryout Player Details Modal
-  promoteRosterBtn?.addEventListener('click', async () => {
-    const regId = (modalDocIdEl?.textContent || '').trim().replace(/^#+/, '');
-    if (!regId) return;
-
-    promoteRosterBtn.disabled = true;
-    const origText = promoteRosterBtn.textContent;
-    promoteRosterBtn.textContent = 'Promoting...';
-
-    try {
-      const res = await promoteSingleTryoutById(regId);
-      if (res.alreadyExists) {
-        alert(`${res.playerName} is already on the Active Roster! Switching to Active Roster tab.`);
-      } else {
-        alert(`✓ ${res.playerName} has been promoted to the Active Roster! Parent (${res.parentEmail}) can now sign into portal.html.`);
-      }
-      document.getElementById('player-modal')?.classList.add('hidden');
-      switchMainTab('roster');
-    } catch (err) {
-      console.error('Failed to promote player:', err);
-      alert('Error promoting player: ' + (err.message || 'Check permissions.'));
-    } finally {
-      promoteRosterBtn.disabled = false;
-      promoteRosterBtn.textContent = origText;
-    }
-  });
-
-  // B) 1-Click "+ Roster" button directly on Tryout Registrations table rows
-  document.getElementById('registrations-tbody')?.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-promote-id]');
-    if (!btn) return;
-    const regId = btn.getAttribute('data-promote-id');
-    btn.disabled = true;
-    const prev = btn.textContent;
-    btn.textContent = 'Adding...';
-    try {
-      const res = await promoteSingleTryoutById(regId);
-      btn.textContent = '✓ Rostered';
-      btn.className = 'px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-black text-xs';
-      if (res.alreadyExists) {
-        alert(`${res.playerName} is already on the Active Roster.`);
-      }
-    } catch (err) {
-      btn.disabled = false;
-      btn.textContent = prev;
-      alert('Error adding to roster: ' + (err.message || 'Check permissions.'));
-    }
-  });
-
-  // C) Bulk "Import from Tryout Roster" Modal inside Active Roster tab
+  // Bulk "Import from Tryout Roster" Modal inside Active Roster tab
   const importTryoutsBtn = document.getElementById('import-tryouts-btn');
   const tryoutImportModal = document.getElementById('tryout-import-modal');
   const tryoutImportClose = document.getElementById('tryout-import-close');
@@ -510,8 +659,16 @@ document.addEventListener('DOMContentLoaded', () => {
               ${p.assignedJerseyNumber ? `#${escapeHtml(p.assignedJerseyNumber)}` : '<span class="text-slate-600">TBD</span>'}
             </td>
             <td class="p-4">
-              <div class="font-bold text-white text-sm">${escapeHtml(p.playerName)}</div>
-              <div class="text-[11px] text-slate-400">${escapeHtml(p.team || p.division || 'Bad Hops 11U')} • DOB: ${escapeHtml(p.dob || '—')}</div>
+              <div class="flex items-center space-x-3">
+                <div ${p.photoStoragePath ? `data-avatar-path="${escapeHtml(p.photoStoragePath)}"` : ''}
+                  class="w-10 h-10 rounded-full bg-[#17243B] border border-[#67DDF2]/40 overflow-hidden flex items-center justify-center font-heading text-xs font-black text-[#67DDF2] flex-shrink-0">
+                  ${escapeHtml(getInitials(p.playerName))}
+                </div>
+                <div>
+                  <div class="font-bold text-white text-sm">${escapeHtml(p.playerName)}</div>
+                  <div class="text-[11px] text-slate-400">${escapeHtml(p.team || p.division || 'Bad Hops 11U')} • DOB: ${escapeHtml(p.dob || '—')}</div>
+                </div>
+              </div>
             </td>
             <td class="p-4">
               <div class="font-semibold text-slate-200">${escapeHtml(p.parentName || '—')}</div>
@@ -541,6 +698,7 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
       })
       .join('');
+    hydrateTableAvatars();
   }
 
   rosterSearchInput?.addEventListener('input', renderRosterMetricsAndTable);
@@ -686,6 +844,80 @@ document.addEventListener('DOMContentLoaded', () => {
     await openPlayerInspector(btn.getAttribute('data-inspect-player'));
   });
 
+  async function renderInspectorAvatar() {
+    if (!inspectorPlayerAvatar || !inspectedPlayer) return;
+    const initials = getInitials(inspectedPlayer.playerName);
+    const path = inspectedPlayer.photoStoragePath;
+
+    if (!path) {
+      inspectorPlayerAvatar.innerHTML = escapeHtml(initials);
+      if (inspectorPhotoBtnLabel) inspectorPhotoBtnLabel.textContent = '📷 Add Photo';
+      return;
+    }
+
+    if (inspectorPhotoBtnLabel) inspectorPhotoBtnLabel.textContent = '📷 Change Photo';
+    try {
+      const url = avatarUrlCache[path] || (await getDownloadURL(ref(storage, path)));
+      avatarUrlCache[path] = url;
+      inspectorPlayerAvatar.innerHTML = `<img src="${escapeHtml(url)}" alt="${escapeHtml(inspectedPlayer.playerName)}" class="w-full h-full object-cover">`;
+    } catch (_) {
+      inspectorPlayerAvatar.innerHTML = escapeHtml(initials);
+    }
+  }
+
+  inspectorPlayerAvatar?.addEventListener('click', async () => {
+    if (!inspectedPlayer?.photoStoragePath) return;
+    try {
+      const path = inspectedPlayer.photoStoragePath;
+      const url = avatarUrlCache[path] || (await getDownloadURL(ref(storage, path)));
+      avatarUrlCache[path] = url;
+      openAdminPreview(`${inspectedPlayer.playerName} — Player Photo`, url, 'image/jpeg');
+    } catch (_) {}
+  });
+
+  inspectorPhotoInput?.addEventListener('change', async () => {
+    const file = inspectorPhotoInput.files?.[0];
+    if (!file || !inspectedPlayer) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image file (JPG, PNG, HEIC, WEBP).');
+      inspectorPhotoInput.value = '';
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      alert('Image exceeds 15 MB limit.');
+      inspectorPhotoInput.value = '';
+      return;
+    }
+
+    if (inspectorPhotoBtnLabel) inspectorPhotoBtnLabel.textContent = 'Uploading...';
+    try {
+      const processed = await compressPlayerPhoto(file);
+      const contentType = processed.type || 'image/jpeg';
+      const ext = contentType.includes('png') ? 'png' : 'jpg';
+      const newPath = `player_documents/${inspectedPlayer.id}/avatar_${Date.now()}.${ext}`;
+      await uploadBytes(ref(storage, newPath), processed, { contentType });
+
+      const oldPath = inspectedPlayer.photoStoragePath;
+      await updateDoc(doc(db, 'players', inspectedPlayer.id), {
+        photoStoragePath: newPath,
+        updatedAt: serverTimestamp()
+      });
+
+      if (oldPath && oldPath !== newPath) {
+        try {
+          await deleteObject(ref(storage, oldPath));
+        } catch (_) {}
+      }
+
+      inspectedPlayer.photoStoragePath = newPath;
+      inspectorPhotoInput.value = '';
+      await renderInspectorAvatar();
+    } catch (err) {
+      alert('Could not upload player photo: ' + err.message);
+      if (inspectorPhotoBtnLabel) inspectorPhotoBtnLabel.textContent = inspectedPlayer.photoStoragePath ? '📷 Change Photo' : '📷 Add Photo';
+    }
+  });
+
   async function openPlayerInspector(playerId) {
     inspectedPlayer = rosterPlayers.find((p) => p.id === playerId);
     if (!inspectedPlayer) return;
@@ -696,6 +928,7 @@ document.addEventListener('DOMContentLoaded', () => {
     inspectorTeamInput.value = inspectedPlayer.team || inspectedPlayer.division || 'Bad Hops 11U';
     inspectorPaymentSelect.value = inspectedPlayer.paymentStatus || 'unpaid';
     inspectorSaveMsg.textContent = '';
+    renderInspectorAvatar();
 
     const u = inspectedPlayer.uniformOrder || {};
     if (inspectedPlayer.uniformSubmitted) {
@@ -751,29 +984,29 @@ document.addEventListener('DOMContentLoaded', () => {
       const docEntry = inspectedDocsMap[slot.key];
       const st = docEntry?.status || 'missing';
 
-      let badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-800 text-slate-400">Missing</span>`;
+      let badge = `<span class="inline-block ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase whitespace-nowrap bg-slate-800 text-slate-400 align-middle">Missing</span>`;
       if (st === 'completed' || st === 'verified') {
-        badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${st === 'verified' ? 'Verified ✓' : 'Signed ✓'}</span>`;
+        badge = `<span class="inline-block ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase whitespace-nowrap bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 align-middle">${st === 'verified' ? 'Verified ✓' : 'Signed ✓'}</span>`;
       } else if (st === 'pending_review') {
-        badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-500/15 text-amber-300 border border-amber-500/30">Pending Review</span>`;
+        badge = `<span class="inline-block ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase whitespace-nowrap bg-amber-500/15 text-amber-300 border border-amber-500/30 align-middle">Pending Review</span>`;
       } else if (st === 'needs_reupload') {
-        badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-red-500/15 text-red-300 border border-red-500/30">Re-upload Requested</span>`;
+        badge = `<span class="inline-block ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase whitespace-nowrap bg-red-500/15 text-red-300 border border-red-500/30 align-middle">Re-upload Requested</span>`;
       }
 
       let controls = '';
       if (docEntry?.storagePath) {
         controls = `
-          <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center justify-end gap-2 flex-shrink-0 whitespace-nowrap">
             <button type="button" data-admin-preview-slot="${slot.key}"
-              class="px-3 py-1.5 rounded-lg bg-[#17243B] text-[#67DDF2] border border-[#67DDF2]/30 text-[11px] font-black uppercase">
+              class="px-3 py-1.5 rounded-lg bg-[#17243B] text-[#67DDF2] border border-[#67DDF2]/30 text-[11px] font-black uppercase whitespace-nowrap">
               Preview File
             </button>
             <button type="button" data-admin-verify-slot="${slot.key}"
-              class="px-3 py-1.5 rounded-lg bg-emerald-500 text-[#111317] text-[11px] font-black uppercase">
+              class="px-3 py-1.5 rounded-lg bg-emerald-500 text-[#111317] text-[11px] font-black uppercase whitespace-nowrap">
               Verify ✓
             </button>
             <button type="button" data-admin-reject-slot="${slot.key}"
-              class="px-3 py-1.5 rounded-lg bg-red-950 text-red-200 border border-red-500/40 text-[11px] font-bold uppercase">
+              class="px-3 py-1.5 rounded-lg bg-red-950 text-red-200 border border-red-500/40 text-[11px] font-bold uppercase whitespace-nowrap">
               Request Re-upload
             </button>
           </div>
@@ -781,26 +1014,26 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (docEntry?.category === 'esign') {
         const extra =
           slot.key === 'code_of_conduct'
-            ? `<span class="text-[11px] text-slate-400">Photo Perm: <strong class="text-white">${docEntry.fields?.photoPermission === 'decline' ? 'DECLINED' : 'YES'}</strong></span>`
+            ? `<span class="text-[11px] text-slate-400 whitespace-nowrap">Photo Perm: <strong class="text-white">${docEntry.fields?.photoPermission === 'decline' ? 'DECLINED' : 'YES'}</strong></span>`
             : '';
         controls = `
-          <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center justify-end gap-2 flex-shrink-0 whitespace-nowrap">
             ${extra}
             <button type="button" data-admin-print-esign="${slot.key}"
-              class="px-3 py-1.5 rounded-lg bg-[#B7F52A] text-[#111317] text-[11px] font-black uppercase">
+              class="px-3 py-1.5 rounded-lg bg-[#B7F52A] text-[#111317] text-[11px] font-black uppercase whitespace-nowrap">
               View / Print PDF
             </button>
           </div>
         `;
       } else {
         controls = `
-          <div class="flex items-center gap-2 flex-wrap">
-            <label class="px-2.5 py-1.5 rounded-lg bg-[#17243B] hover:bg-[#213354] text-[#67DDF2] border border-[#67DDF2]/30 text-[11px] font-bold uppercase cursor-pointer">
+          <div class="flex items-center justify-end gap-2 flex-shrink-0 whitespace-nowrap">
+            <label class="px-2.5 py-1.5 rounded-lg bg-[#17243B] hover:bg-[#213354] text-[#67DDF2] border border-[#67DDF2]/30 text-[11px] font-bold uppercase cursor-pointer whitespace-nowrap">
               + Add PDF/Photo
               <input type="file" data-admin-upload-slot="${slot.key}" accept=".pdf,image/*" class="hidden">
             </label>
             <button type="button" data-admin-paper-slot="${slot.key}"
-              class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold uppercase">
+              class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold uppercase whitespace-nowrap">
               Paper On File ✓
             </button>
           </div>
@@ -808,11 +1041,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       return `
-        <div class="p-3.5 rounded-2xl bg-[#151821] border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-white text-xs">${escapeHtml(slot.title)}</span>
-              ${badge}
+        <div class="p-3.5 rounded-2xl bg-[#151821] border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="min-w-0 flex-1">
+            <div class="leading-snug">
+              <span class="font-bold text-white text-xs align-middle">${escapeHtml(slot.title)}</span>${badge}
             </div>
             ${docEntry?.coachNote ? `<p class="text-[11px] text-amber-300 mt-1">Note: ${escapeHtml(docEntry.coachNote)}</p>` : ''}
           </div>
@@ -1184,8 +1416,10 @@ document.addEventListener('DOMContentLoaded', () => {
         let visBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">🌐 Public</span>`;
         if (item.visibility === 'roster') {
           visBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-[#B7F52A]/15 text-[#B7F52A] border border-[#B7F52A]/30">🔒 Roster Only</span>`;
+        } else if (item.visibility === 'coach') {
+          visBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-[#67DDF2]/15 text-[#67DDF2] border border-[#67DDF2]/30">⚾ Coaches Binder</span>`;
         } else if (item.visibility === 'staff') {
-          visBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-[#F02AA8]/15 text-[#F02AA8] border border-[#F02AA8]/30">🛡️ Staff Only</span>`;
+          visBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-[#F02AA8]/15 text-[#F02AA8] border border-[#F02AA8]/30">🛡️ Admin &amp; Board Only</span>`;
         }
 
         return `
@@ -1242,6 +1476,245 @@ document.addEventListener('DOMContentLoaded', () => {
         await deleteDoc(doc(db, 'org_documents', item.id));
       } catch (err) {
         alert('Failed to delete: ' + err.message);
+      }
+    }
+  });
+
+  // ==========================================
+  // 6. STAFF & COACHES ACCESS MANAGER
+  // ==========================================
+  staffRoleSelect?.addEventListener('change', () => {
+    if (!staffTeamInput) return;
+    if (staffRoleSelect.value === 'admin') {
+      staffTeamInput.value = 'all';
+    } else if (staffTeamInput.value === 'all' || !staffTeamInput.value.trim()) {
+      staffTeamInput.value = 'Bad Hops 11U';
+    }
+  });
+
+  function startStaffSubscription() {
+    unsubStaff = onSnapshot(
+      collection(db, 'authorized_staff'),
+      (snap) => {
+        customStaffDocs = snap.docs.map((d) => ({ id: d.id.toLowerCase(), ...d.data() }));
+        renderStaffDirectory();
+      },
+      (err) => {
+        console.warn('Staff directory snapshot error:', err);
+      }
+    );
+  }
+
+  function renderStaffDirectory() {
+    if (!staffDirectoryTbody) return;
+
+    const customByEmail = {};
+    customStaffDocs.forEach((s) => {
+      const email = (s.email || s.id || '').toLowerCase().trim();
+      if (email) customByEmail[email] = s;
+    });
+
+    const combinedMap = new Map();
+
+    // 1. Built-in Association Admins (Protected)
+    ORG_ADMIN_EMAILS.forEach((raw) => {
+      const email = raw.toLowerCase().trim();
+      const custom = customByEmail[email];
+      combinedMap.set(email, {
+        email,
+        name: custom?.name || 'Association Administrator',
+        role: 'admin',
+        team: 'all',
+        active: true,
+        isProtectedAdmin: true,
+        isDefaultCoach: false,
+        hasCustomDoc: Boolean(custom)
+      });
+    });
+
+    // 2. Built-in Default Coaches (Can be customized or revoked via authorized_staff doc)
+    DEFAULT_COACH_EMAILS.forEach((raw) => {
+      const email = raw.toLowerCase().trim();
+      if (combinedMap.has(email)) return;
+      const custom = customByEmail[email];
+      combinedMap.set(email, {
+        email,
+        name: custom?.name || 'Bad Hops Coaching Staff',
+        role: custom?.role || 'coach',
+        team: custom?.role === 'admin' ? 'all' : custom?.team || 'Bad Hops 11U',
+        active: custom ? custom.active !== false : true,
+        isProtectedAdmin: false,
+        isDefaultCoach: true,
+        hasCustomDoc: Boolean(custom)
+      });
+    });
+
+    // 3. Dynamic Staff / Coaches added via Admin Portal
+    Object.values(customByEmail).forEach((s) => {
+      const email = (s.email || s.id || '').toLowerCase().trim();
+      if (!email || combinedMap.has(email)) return;
+      combinedMap.set(email, {
+        email,
+        name: s.name || 'Staff Member',
+        role: s.role === 'admin' ? 'admin' : 'coach',
+        team: s.role === 'admin' ? 'all' : s.team || 'Bad Hops 11U',
+        active: s.active !== false,
+        isProtectedAdmin: false,
+        isDefaultCoach: false,
+        hasCustomDoc: true
+      });
+    });
+
+    const rows = Array.from(combinedMap.values()).sort((a, b) => {
+      if (a.role !== b.role) return a.role === 'admin' ? -1 : 1;
+      return a.email.localeCompare(b.email);
+    });
+
+    staffDirectoryTbody.innerHTML = rows
+      .map((item) => {
+        const roleBadge =
+          item.role === 'admin'
+            ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-[#F02AA8]/15 text-[#F02AA8] border border-[#F02AA8]/30">🛡️ Association Admin</span>`
+            : `<span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-[#B7F52A]/15 text-[#B7F52A] border border-[#B7F52A]/30">⚾ Team Coach</span>`;
+
+        const teamLabel = item.role === 'admin' || item.team === 'all' ? 'All NSA Teams' : item.team;
+
+        const statusBadge = item.active
+          ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Active ✓</span>`
+          : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-red-500/15 text-red-300 border border-red-500/30">Revoked</span>`;
+
+        let actionsHtml = `<span class="text-[11px] font-semibold text-slate-500">Protected Org Admin</span>`;
+        if (!item.isProtectedAdmin) {
+          actionsHtml = `
+            <div class="inline-flex items-center gap-2">
+              <button type="button" data-staff-edit="${escapeHtml(item.email)}"
+                class="px-2.5 py-1.5 rounded-lg bg-[#17243B] hover:bg-[#213354] text-[#67DDF2] border border-slate-700 font-bold text-[11px] uppercase">
+                Edit
+              </button>
+              <button type="button" data-staff-toggle="${escapeHtml(item.email)}" data-staff-active="${item.active ? 'true' : 'false'}"
+                class="px-2.5 py-1.5 rounded-lg ${
+                  item.active
+                    ? 'bg-amber-950/60 hover:bg-amber-900/70 text-amber-300 border border-amber-500/30'
+                    : 'bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-300 border border-emerald-500/30'
+                } font-bold text-[11px] uppercase">
+                ${item.active ? 'Revoke' : 'Restore'}
+              </button>
+              ${
+                !item.isDefaultCoach && item.hasCustomDoc
+                  ? `<button type="button" data-staff-delete="${escapeHtml(item.email)}"
+                      class="px-2.5 py-1.5 rounded-lg bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-500/30 font-bold text-[11px] uppercase">
+                      Delete
+                    </button>`
+                  : ''
+              }
+            </div>
+          `;
+        }
+
+        return `
+          <tr class="hover:bg-[#151821] transition-colors">
+            <td class="p-4 pl-6">
+              <div class="font-bold text-white">${escapeHtml(item.name)}</div>
+              <div class="text-[11px] text-[#67DDF2]">${escapeHtml(item.email)}</div>
+            </td>
+            <td class="p-4">${roleBadge}</td>
+            <td class="p-4 font-semibold text-slate-200">${escapeHtml(teamLabel)}</td>
+            <td class="p-4">${statusBadge}</td>
+            <td class="p-4 pr-6 text-right">${actionsHtml}</td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
+
+  staffAddForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = (staffNameInput?.value || '').trim();
+    const email = (staffEmailInput?.value || '').toLowerCase().trim();
+    const role = staffRoleSelect?.value === 'admin' ? 'admin' : 'coach';
+    const rawTeam = (staffTeamInput?.value || '').trim();
+    const team = role === 'admin' ? 'all' : rawTeam || 'Bad Hops 11U';
+
+    if (!name || !email) return;
+
+    if (ORG_ADMIN_EMAILS.some((a) => a.toLowerCase().trim() === email) && role !== 'admin') {
+      alert('Primary Association Admin accounts cannot be downgraded to Coach.');
+      return;
+    }
+
+    try {
+      await setDoc(
+        doc(db, 'authorized_staff', email),
+        {
+          name,
+          email,
+          role,
+          team,
+          active: true,
+          updatedAt: serverTimestamp(),
+          createdAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+      staffAddForm.reset();
+      if (staffTeamInput) staffTeamInput.value = 'Bad Hops 11U';
+      alert(`✓ Saved access for ${name} (${email}) as ${role === 'admin' ? 'Association Admin' : `Team Coach (${team})`}.`);
+    } catch (err) {
+      alert('Could not save staff record: ' + err.message);
+    }
+  });
+
+  staffDirectoryTbody?.addEventListener('click', async (e) => {
+    const editBtn = e.target.closest('[data-staff-edit]');
+    const toggleBtn = e.target.closest('[data-staff-toggle]');
+    const delBtn = e.target.closest('[data-staff-delete]');
+
+    if (editBtn) {
+      const email = editBtn.getAttribute('data-staff-edit') || '';
+      const existing = customStaffDocs.find((s) => (s.email || s.id || '').toLowerCase() === email);
+      if (staffNameInput) staffNameInput.value = existing?.name || 'Coach';
+      if (staffEmailInput) staffEmailInput.value = email;
+      if (staffRoleSelect) staffRoleSelect.value = existing?.role === 'admin' ? 'admin' : 'coach';
+      if (staffTeamInput) {
+        staffTeamInput.value = existing?.role === 'admin' ? 'all' : existing?.team || 'Bad Hops 11U';
+      }
+      staffNameInput?.focus();
+      return;
+    }
+
+    if (toggleBtn) {
+      const email = toggleBtn.getAttribute('data-staff-toggle') || '';
+      const currentlyActive = toggleBtn.getAttribute('data-staff-active') === 'true';
+      const nextActive = !currentlyActive;
+      const existing = customStaffDocs.find((s) => (s.email || s.id || '').toLowerCase() === email);
+
+      try {
+        await setDoc(
+          doc(db, 'authorized_staff', email),
+          {
+            email,
+            name: existing?.name || 'Coaching Staff',
+            role: existing?.role || 'coach',
+            team: existing?.team || 'Bad Hops 11U',
+            active: nextActive,
+            updatedAt: serverTimestamp(),
+            createdAt: existing?.createdAt || serverTimestamp()
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        alert('Could not update status: ' + err.message);
+      }
+      return;
+    }
+
+    if (delBtn) {
+      const email = delBtn.getAttribute('data-staff-delete') || '';
+      if (!confirm(`Remove custom staff authorization for ${email}?`)) return;
+      try {
+        await deleteDoc(doc(db, 'authorized_staff', email));
+      } catch (err) {
+        alert('Failed to delete staff entry: ' + err.message);
       }
     }
   });

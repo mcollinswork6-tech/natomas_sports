@@ -186,10 +186,10 @@
         </p>
       </div>
       <div id="staff-shortcut-box" class="hidden p-4 rounded-2xl bg-[#17243B] border border-[#B7F52A]/40 space-y-2">
-        <p class="text-xs font-bold text-[#B7F52A]">Coach / Staff Account Detected</p>
-        <a href="admin"
+        <p id="staff-shortcut-label" class="text-xs font-bold text-[#B7F52A]">Coach / Staff Account Detected</p>
+        <a id="staff-shortcut-link" href="coaches"
           class="inline-block px-4 py-2.5 rounded-xl bg-[#B7F52A] text-[#111317] text-xs font-black uppercase tracking-wider">
-          Open Coach &amp; Admin Portal &rarr;
+          ⚾ Open Coaches &amp; Field Portal &rarr;
         </a>
       </div>
       <div class="flex items-center justify-center gap-3 pt-2">
@@ -228,9 +228,9 @@
             class="hidden md:inline-block text-xs font-bold text-slate-300 hover:text-[#67DDF2] px-3 py-1.5 rounded-lg bg-[#151821] border border-slate-800">
             Public Docs
           </a>
-          <a id="portal-admin-link" href="admin"
+          <a id="portal-admin-link" href="coaches"
             class="hidden text-xs font-black text-[#B7F52A] hover:underline px-3 py-1.5 rounded-lg bg-[#17243B] border border-[#B7F52A]/30">
-            Coach Admin &rarr;
+            ⚾ Coaches Portal &rarr;
           </a>
         </div>
 
@@ -265,21 +265,36 @@
         <div
           class="lg:col-span-7 bg-[#111317] border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="space-y-1.5">
-              <div class="flex items-center flex-wrap gap-2">
-                <span id="player-team-badge"
-                  class="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-[#F02AA8]/15 text-[#F02AA8] border border-[#F02AA8]/30">
-                  Bad Hops 11U
-                </span>
-                <span id="player-jersey-badge"
-                  class="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-[#17243B] text-[#67DDF2] border border-[#67DDF2]/30">
-                  Jersey # TBD
-                </span>
+            <div class="flex items-center gap-4 sm:gap-5 min-w-0">
+              <!-- Player Photo / Avatar -->
+              <div class="flex flex-col items-center space-y-1.5 flex-shrink-0">
+                <div id="portal-player-avatar"
+                  class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-[#17243B] border-2 border-[#67DDF2]/40 overflow-hidden flex items-center justify-center font-heading text-2xl font-black text-[#67DDF2] shadow-[0_0_16px_rgba(103,221,242,0.18)]">
+                  --
+                </div>
+                <label
+                  class="px-2.5 py-1 rounded-lg bg-[#17243B] hover:bg-[#213354] border border-slate-700 text-[10px] font-black uppercase tracking-wider text-[#67DDF2] cursor-pointer transition-colors whitespace-nowrap">
+                  <span id="portal-photo-btn-label">📷 Add Photo</span>
+                  <input type="file" id="portal-photo-input" accept="image/*" class="hidden">
+                </label>
               </div>
-              <h1 id="player-display-name"
-                class="font-heading text-2xl sm:text-4xl font-black text-white uppercase tracking-wider">Athlete Name
-              </h1>
-              <p id="player-parent-line" class="text-xs text-slate-400"></p>
+
+              <div class="space-y-1.5 min-w-0">
+                <div class="flex items-center flex-wrap gap-2">
+                  <span id="player-team-badge"
+                    class="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-[#F02AA8]/15 text-[#F02AA8] border border-[#F02AA8]/30">
+                    Bad Hops 11U
+                  </span>
+                  <span id="player-jersey-badge"
+                    class="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-[#17243B] text-[#67DDF2] border border-[#67DDF2]/30">
+                    Jersey # TBD
+                  </span>
+                </div>
+                <h1 id="player-display-name"
+                  class="font-heading text-2xl sm:text-4xl font-black text-white uppercase tracking-wider truncate">Athlete Name
+                </h1>
+                <p id="player-parent-line" class="text-xs text-slate-400 truncate"></p>
+              </div>
             </div>
 
             <!-- Completion Ring / Counter -->

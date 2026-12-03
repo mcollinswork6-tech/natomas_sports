@@ -7,7 +7,6 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    // Require verified email ownership (Google Sign-In auto-verifies; Email/Password requires clicking inbox link)
     function hasVerifiedEmail() {
       return isAuthenticated() &&
              'email' in request.auth.token &&
@@ -15,7 +14,6 @@ service firebase.storage {
              request.auth.token.email_verified == true;
     }
 
-    // Allow Coach-approved parent override when Yahoo/ISP delays verification emails
     function isCoachApprovedParent() {
       return isAuthenticated() &&
              'email' in request.auth.token &&
@@ -27,22 +25,48 @@ service firebase.storage {
       return hasVerifiedEmail() || isCoachApprovedParent();
     }
 
-    function isAdmin() {
+    // Association Administrators (Full Vault & Player Document Access)
+    function isOrgAdmin() {
       return isAuthenticated() && (
         ('admin' in request.auth.token && request.auth.token.admin == true) ||
-        ('coach' in request.auth.token && request.auth.token.coach == true) ||
         (hasVerifiedEmail() && (
           request.auth.token.email.lower() in [
             'mcollinswork6@gmail.com',
             'courtneymaecollins@gmail.com',
-            'headcoach.badhops@gmail.com',
-            'admin@natomassportsassociation.org',
-            'coaches@natomassportsassociation.org',
-            'badhops@natomassportsassociation.org'
+            'admin@natomassportsassociation.org'
           ]
         )) ||
-        firestore.exists(/databases/(default)/documents/authorized_staff/$(request.auth.uid)) ||
-        (hasVerifiedEmail() && firestore.exists(/databases/(default)/documents/authorized_staff/$(request.auth.token.email.lower())))
+        (
+          hasVerifiedEmail() &&
+          firestore.exists(/databases/(default)/documents/authorized_staff/$(request.auth.token.email.lower())) &&
+          firestore.get(/databases/(default)/documents/authorized_staff/$(request.auth.token.email.lower())).data.get('active', true) != false &&
+          firestore.get(/databases/(default)/documents/authorized_staff/$(request.auth.token.email.lower())).data.get('role', '') == 'admin'
+        )
+      );
+    }
+
+    // Team Coaching Staff (Access ONLY to Coaches Field Binder & Player Avatar Headshots)
+    function isCoach() {
+      return isAuthenticated() && (
+        isOrgAdmin() ||
+        ('coach' in request.auth.token && request.auth.token.coach == true) ||
+        (
+          hasVerifiedEmail() &&
+          firestore.exists(/databases/(default)/documents/authorized_staff/$(request.auth.token.email.lower())) &&
+          firestore.get(/databases/(default)/documents/authorized_staff/$(request.auth.token.email.lower())).data.get('active', true) != false
+        ) ||
+        (
+          hasVerifiedEmail() &&
+          request.auth.token.email.lower() in [
+            'headcoach.badhops@gmail.com',
+            'coaches@natomassportsassociation.org',
+            'badhops@natomassportsassociation.org'
+          ] &&
+          !(
+            firestore.exists(/databases/(default)/documents/authorized_staff/$(request.auth.token.email.lower())) &&
+            firestore.get(/databases/(default)/documents/authorized_staff/$(request.auth.token.email.lower())).data.get('active', true) == false
+          )
+        )
       );
     }
 
@@ -70,25 +94,43 @@ service firebase.storage {
     // 1. Public Organization Documents (documents.html)
     match /org_documents/public/{allPaths=**} {
       allow read: if true;
-      allow write: if isAdmin() && isAllowedUpload();
+      allow write: if isOrgAdmin() && isAllowedUpload();
     }
 
     // 2. Rostered Family Documents (portal.html)
     match /org_documents/roster/{allPaths=**} {
-      allow read: if isAdmin() || isRosterParent();
-      allow write: if isAdmin() && isAllowedUpload();
+      allow read: if isOrgAdmin() || isCoach() || isRosterParent();
+      allow write: if isOrgAdmin() && isAllowedUpload();
     }
 
-    // 3. Internal Staff & Board Vault (admin.html - Insurance, Permits, etc.)
+    // 3. Coaches Field Binder (coaches.html — Field Permits, Insurance COI, Playbooks)
+    match /org_documents/coach/{allPaths=**} {
+      allow read: if isOrgAdmin() || isCoach();
+      allow write: if isOrgAdmin() && isAllowedUpload();
+    }
+
+    // 4. Internal Admin & Board Vault (admin.html — Strictly Association Admins Only)
     match /org_documents/staff/{allPaths=**} {
-      allow read: if isAdmin();
-      allow write: if isAdmin() && isAllowedUpload();
+      allow read: if isOrgAdmin();
+      allow write: if isOrgAdmin() && isAllowedUpload();
+    }
+    match /org_documents/admin/{allPaths=**} {
+      allow read: if isOrgAdmin();
+      allow write: if isOrgAdmin() && isAllowedUpload();
     }
 
-    // 4. Private Player Document Vault (Birth Certs, Physicals, Custom Files)
-    match /player_documents/{playerId}/{allPaths=**} {
-      allow read: if isAdmin() || isParentOfPlayer(playerId);
-      allow write: if (isAdmin() || isParentOfPlayer(playerId)) && isAllowedUpload();
+    // 5. Private Player Document Vault
+    // Coaches can ONLY read avatar_* headshots; Birth Certificates & private uploads are strictly Admin/Parent only!
+    match /player_documents/{playerId}/{fileName} {
+      allow read: if isOrgAdmin() ||
+                     isParentOfPlayer(playerId) ||
+                     (isCoach() && fileName.matches('avatar_.*'));
+      allow write: if (isOrgAdmin() || isParentOfPlayer(playerId)) && isAllowedUpload();
+    }
+
+    match /player_documents/{playerId}/{subDir}/{allPaths=**} {
+      allow read: if isOrgAdmin() || isParentOfPlayer(playerId);
+      allow write: if (isOrgAdmin() || isParentOfPlayer(playerId)) && isAllowedUpload();
     }
 
     // Default deny all other paths
