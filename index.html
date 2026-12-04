@@ -76,7 +76,7 @@
   <!-- NAVIGATION BAR -->
   <header id="main-nav" class="sticky top-0 z-50 bg-[#111317] border-b border-slate-800/80 transition-all duration-200">
     <div class="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="relative flex items-center justify-between h-20">
+      <div class="relative flex items-center justify-between h-20 gap-3">
 
         <!-- Logo Brand -->
         <a href="/" class="flex items-center space-x-3 group flex-shrink-0">
@@ -94,20 +94,31 @@
         </a>
 
         <!-- Desktop Navigation Links -->
-        <nav class="hidden lg:flex items-center space-x-1 xl:space-x-3 lg:absolute lg:left-1/2 lg:-translate-x-1/2 whitespace-nowrap">
-          <a href="/" class="px-3 py-2 text-sm font-bold text-[#B7F52A] border-b-2 border-[#B7F52A]">Home</a>
+        <nav class="hidden lg:flex flex-1 items-center justify-center space-x-0.5 xl:space-x-2.5 px-2 whitespace-nowrap">
+          <a href="/" class="px-2.5 xl:px-3 py-2 text-[13px] xl:text-sm font-bold text-[#B7F52A] border-b-2 border-[#B7F52A]">Home</a>
           <a href="about"
-            class="px-3 py-2 text-sm font-semibold text-slate-300 hover:text-[#67DDF2] transition-colors">About Us</a>
+            class="px-2.5 xl:px-3 py-2 text-[13px] xl:text-sm font-semibold text-slate-300 hover:text-[#67DDF2] transition-colors">About Us</a>
           <a href="travel-baseball"
-            class="px-3 py-2 text-sm font-semibold text-slate-300 hover:text-[#67DDF2] transition-colors">Travel
+            class="px-2.5 xl:px-3 py-2 text-[13px] xl:text-sm font-semibold text-slate-300 hover:text-[#67DDF2] transition-colors">Travel
             Baseball</a>
           <a href="calendar"
-            class="px-3 py-2 text-sm font-semibold text-slate-300 hover:text-[#67DDF2] transition-colors">Calendar</a>
+            class="px-2.5 xl:px-3 py-2 text-[13px] xl:text-sm font-semibold text-slate-300 hover:text-[#67DDF2] transition-colors">Calendar</a>
           <a href="documents"
-            class="px-3 py-2 text-sm font-semibold text-slate-300 hover:text-[#67DDF2] transition-colors">Documents</a>
+            class="px-2.5 xl:px-3 py-2 text-[13px] xl:text-sm font-semibold text-slate-300 hover:text-[#67DDF2] transition-colors">Documents</a>
           <a href="contact"
-            class="px-3 py-2 text-sm font-semibold text-slate-300 hover:text-[#67DDF2] transition-colors">Contact</a>
+            class="px-2.5 xl:px-3 py-2 text-[13px] xl:text-sm font-semibold text-slate-300 hover:text-[#67DDF2] transition-colors">Contact</a>
         </nav>
+
+        <!-- CTA Buttons -->
+        <div class="hidden lg:flex items-center space-x-2.5 flex-shrink-0 whitespace-nowrap">
+          <a href="portal"
+            class="px-3.5 xl:px-4 py-2.5 rounded-xl bg-[#17243B] hover:bg-[#20314f] text-[#67DDF2] border border-[#67DDF2]/40 text-xs uppercase tracking-wider font-black transition-colors">
+            Player Portal
+          </a>
+          <a href="tryouts" class="btn-brand-lime px-4 xl:px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider font-black">
+            Request 11U Tryout
+          </a>
+        </div>
 
         <!-- Mobile Menu Button -->
         <div class="flex lg:hidden">
@@ -138,6 +149,16 @@
         class="block px-3 py-2.5 rounded-xl text-base font-medium text-slate-200 hover:bg-[#17243B] hover:text-[#67DDF2]">Documents</a>
       <a href="contact"
         class="block px-3 py-2.5 rounded-xl text-base font-medium text-slate-200 hover:bg-[#17243B] hover:text-[#67DDF2]">Contact</a>
+      <div class="pt-3 grid grid-cols-1 gap-2">
+        <a href="portal"
+          class="block w-full text-center px-4 py-3 rounded-xl bg-[#17243B] border border-[#67DDF2]/40 text-[#67DDF2] text-sm uppercase tracking-wider font-black">
+          Player &amp; Family Portal
+        </a>
+        <a href="tryouts"
+          class="block w-full text-center btn-brand-lime px-4 py-3 rounded-xl text-sm uppercase tracking-wider font-black">
+          Request 11U Tryout
+        </a>
+      </div>
     </div>
   </header>
 
@@ -679,7 +700,9 @@
       <div class="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
         <p>&copy; <span class="current-year">2026</span> Natomas Sport Association. All rights reserved.</p>
         <div class="flex flex-wrap items-center gap-5">
+          <a href="calendar" class="hover:text-slate-300">Calendar</a>
           <a href="documents" class="hover:text-slate-300">Documents</a>
+          <a href="portal" class="text-[#67DDF2] font-bold hover:underline">Player Portal</a>
           <a href="tryouts" class="text-[#B7F52A] font-black hover:underline">11U Tryouts</a>
           <a href="coaches" class="text-slate-400 hover:text-[#67DDF2] transition-colors font-medium">Coach
             Portal</a>
